@@ -43,10 +43,6 @@ class Glyphs(density: Density) {
     val settings = density.solid(GEAR, 28.dp, Colors.Text)
     val back = density.line("M15,5L8,12L15,19", Colors.Text)
     val remove = density.line("M7.5,7.5L16.5,16.5M16.5,7.5L7.5,16.5", Colors.Dim)
-    val arrowUp = density.rimmed(
-        "M11.05,8.23Q12,7.2 12.95,8.23L19.85,15.77Q20.8,16.8 19.2,16.8H4.8Q3.2,16.8 4.15,15.77z",
-        19.dp,
-    )
     val hide = density.line("M3,9.9L12,14.1L21,9.9", Colors.Text)
     val delete = density.line("M8,5.5H21V18.5H8L2.5,12zM11.5,9.5L16.5,14.5M16.5,9.5L11.5,14.5", Colors.Text)
     val addPerson = density.line(
@@ -78,16 +74,13 @@ private fun Density.line(path: String, color: Color, stroke: Float = 2.5f) = dra
 
 private fun Density.solid(path: String, size: Dp, color: Color) = draw(path, size, color, stroke = 0f)
 
-/** White with a black rim, which sets it apart from whatever it lies on. */
-private fun Density.rimmed(path: String, size: Dp) = draw(path, size, Color.White, stroke = 0f, rim = 2.5f)
-
 /** Paths are written on a 24 × 24 grid. */
-private fun Density.draw(data: String, size: Dp, color: Color, stroke: Float, rim: Float = 0f): ImageBitmap {
+private fun Density.draw(data: String, size: Dp, color: Color, stroke: Float): ImageBitmap {
     val px = size.roundToPx()
     val scale = px / 24f
     val path = PathParser().parsePathString(data).toPath()
     path.transform(Matrix().apply { scale(scale, scale) })
-    fun paint(color: Color, stroke: Float) = Paint().apply {
+    val paint = Paint().apply {
         this.color = color
         isAntiAlias = true
         if (stroke > 0f) {
@@ -98,9 +91,7 @@ private fun Density.draw(data: String, size: Dp, color: Color, stroke: Float, ri
         }
     }
     val bitmap = ImageBitmap(px, px)
-    val canvas = Canvas(bitmap)
-    if (rim > 0f) canvas.drawPath(path, paint(Color.Black, stroke = rim * 2))
-    canvas.drawPath(path, paint(color, stroke))
+    Canvas(bitmap).drawPath(path, paint)
     bitmap.prepareToDraw()
     return bitmap
 }

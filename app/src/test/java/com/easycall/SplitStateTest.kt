@@ -1,137 +1,87 @@
 package com.easycall
 
-import androidx.compose.runtime.BroadcastFrameClock
+import com.easycall.data.Settings
 import com.easycall.ui.SplitState
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.cancel
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SplitStateTest {
-    private fun split(saved: Float? = null, content: Int = 600) =
-        SplitState(saved, home = null, minTop = 100f, minBottom = 150f).apply { contentHeight = content }
+    /** How far the contacts are scrolled. */
+    private var scrolled = 0
 
-    @Test
-    fun `starts a little under half until the user chooses`() = assertEquals(460, split().heightIn(1000))
+    /** Five calls, the first two on one day. Three of them show. */
+    private val calls = listOf(120, 200, 320, 400, 480)
+    private val split = SplitState { scrolled }.apply {
+        limit = 700
+        fit(calls, contentHeight = 480, wanted = 3)
+    }
 
-    @Test
-    fun `follows the finger`() {
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        split.dragBy(50f)
-        split.dragBy(-20f)
-        assertEquals(330, split.heightIn(1000))
-        assertEquals(330f, split.heightToSave)
+    private fun topAfter(scrolling: Int): Int {
+        scrolled = scrolling
+        return split.top
     }
 
     @Test
-    fun `stops at the content and turns back at once`() {
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        split.dragBy(5000f)
-        assertEquals(600, split.heightIn(1000))
-        split.dragBy(-10f)
-        assertEquals(590, split.heightIn(1000))
+    fun `opens with as many whole calls as wanted`() {
+        assertEquals(320, split.top)
+        assertEquals(200, split.normal - split.least)
     }
 
     @Test
-    fun `leaves room for the contacts and for at least one call`() {
-        val split = split(saved = 300f, content = 5000)
-        split.heightIn(1000)
-        split.dragBy(5000f)
-        assertEquals(850, split.heightIn(1000))
-        split.dragBy(-5000f)
-        assertEquals(100, split.heightIn(1000))
+    fun `the contacts go up with the finger until only the newest call is left`() {
+        assertEquals(319, topAfter(1))
+        assertEquals(270, topAfter(50))
+        assertEquals(120, topAfter(200))
+        assertEquals(120, topAfter(201))
+        assertEquals(120, topAfter(Int.MAX_VALUE))
     }
 
     @Test
-    fun `dragged all the way down it keeps showing every call as the list grows`() {
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        split.dragBy(5000f)
-        assertTrue(split.heightToSave.isInfinite())
-        assertEquals(850, split(saved = split.heightToSave, content = 5000).heightIn(1000))
+    fun `let go in the middle of a call, they go on to where one ends`() {
+        fun restAfter(scrolling: Int, up: Boolean): Int = topAfter(scrolling + (topAfter(scrolling).let { split.toNextStop(up) }))
+        assertEquals(200, restAfter(15, up = true))
+        assertEquals(320, restAfter(15, up = false))
+        assertEquals(120, restAfter(130, up = true))
+        assertEquals(200, restAfter(130, up = false))
+        assertEquals(200, restAfter(199, up = false))
     }
 
     @Test
-    fun `a card shorter than the minimum can still be dragged without a crash`() {
-        val split = split(saved = 300f, content = 60)
-        split.heightIn(1000)
-        split.dragBy(40f)
-        split.dragBy(-40f)
-        assertEquals(100, split.heightIn(1000))
-    }
-
-    /** Presses the arrows and gives the height after each, once the divider has arrived. */
-    private fun SplitState.press(arrows: String): List<Int> {
-        val clock = BroadcastFrameClock()
-        val scope = CoroutineScope(Dispatchers.Unconfined + clock)
-        var frame = 0L
-        return arrows.map { arrow ->
-            step(down = arrow == '↓', scope)
-            repeat(200) { clock.sendFrame(frame++ * 16_000_000) }
-            heightIn(1000)
-        }.also { scope.cancel() }
+    fun `where a call ends, or once the names scroll, nothing goes on`() {
+        for (scrolling in listOf(0, 120, 200, 5000, Int.MAX_VALUE)) for (up in listOf(true, false)) {
+            scrolled = scrolling
+            assertEquals("$scrolling", 0, split.toNextStop(up))
+        }
     }
 
     @Test
-    fun `the arrows go from one end to the other, with a stop where the finger left the divider`() {
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        split.dragBy(20f)
-        assertEquals(listOf(600, 600, 320, 100, 100, 320, 600), split.press("↓↓↑↑↑↓↓"))
-        assertEquals(320f, split.home)
-        assertTrue(split.heightToSave.isInfinite())
+    fun `without a second call there is nothing to cover`() {
+        for (few in listOf(emptyList(), listOf(120))) {
+            split.fit(few, contentHeight = 120, wanted = 3)
+            assertEquals(0, split.normal - split.least)
+            assertEquals(120, topAfter(0))
+            assertEquals(120, topAfter(50))
+        }
     }
 
     @Test
-    fun `until it has been dragged, or when it was dragged to an end, they stop a little under half`() {
-        val split = split()
-        split.heightIn(1000)
-        assertEquals(listOf(100, 460, 600), split.press("↑↓↓"))
-        split.dragBy(-5000f)
-        assertEquals(listOf(460, 600, 460, 100), split.press("↓↓↑↑"))
+    fun `shows no more calls than there is room for, but always the newest`() {
+        fun heightFor(limit: Int, wanted: Int): Int {
+            split.limit = limit
+            return split.fit(calls, contentHeight = 480, wanted)
+        }
+        assertEquals(480, heightFor(limit = 700, wanted = 30))
+        assertEquals(400, heightFor(limit = 479, wanted = 5))
+        assertEquals(120, heightFor(limit = 700, wanted = 1))
+        assertEquals(120, heightFor(limit = 60, wanted = 3))
+        assertEquals(120, heightFor(limit = -200, wanted = 3))
     }
 
     @Test
-    fun `with few calls there is only the way back`() {
-        val split = split(content = 130)
-        split.heightIn(1000)
-        assertEquals(listOf(100, 130, 100), split.press("↑↓↑"))
+    fun `the height kept by older versions becomes a number of calls`() {
+        assertEquals(3, Settings.callsWithin(280f))
+        assertEquals(1, Settings.callsWithin(132f))
+        assertEquals(1, Settings.callsWithin(0f))
+        assertEquals(Settings.MAX_RECENT, Settings.callsWithin(Float.POSITIVE_INFINITY)) // Dragged all the way down.
     }
-
-    @Test
-    fun `where an arrow leads is remembered at once, and a finger on the bar ends it`() {
-        val clock = BroadcastFrameClock()
-        val scope = CoroutineScope(Dispatchers.Unconfined + clock)
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        assertFalse(split.hasJustStepped())
-        split.step(down = false, scope)
-        assertEquals(100f, split.heightToSave)
-        assertEquals(300, split.heightIn(1000))
-        assertTrue(split.hasJustStepped())
-
-        split.dragBy(-10f)
-        repeat(100) { clock.sendFrame(it * 16_000_000L) }
-        assertEquals(290, split.heightIn(1000))
-        scope.cancel()
-    }
-
-    @Test
-    fun `knows when it cannot go any further`() {
-        val split = split(saved = 300f)
-        split.heightIn(1000)
-        assertTrue(split.canGoUp && split.canGoDown)
-        split.dragBy(5000f)
-        assertTrue(split.canGoUp && !split.canGoDown)
-        split.dragBy(-5000f)
-        assertTrue(!split.canGoUp && split.canGoDown)
-    }
-
-    @Test
-    fun `a tiny screen does not crash`() = assertEquals(100, split(saved = 300f).heightIn(120))
 }

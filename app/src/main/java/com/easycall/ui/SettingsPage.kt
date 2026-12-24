@@ -126,19 +126,14 @@ private fun Header(onClose: () -> Unit) {
 @Composable
 private fun RecentCallsSettings(settings: Settings) {
     val count by settings.recentCount.collectAsState()
+    val shownCount by settings.shownCount.collectAsState()
     val showBlocked by settings.showBlocked.collectAsState()
     Card {
-        SettingRow("Số cuộc gọi gần đây") {
-            StepButton("Bớt một cuộc gọi", plus = false, enabled = count > 1) { settings.setRecentCount(count - 1) }
-            BasicText(
-                count.toString(),
-                Modifier.widthIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                style = Texts.Count,
-            )
-            StepButton("Thêm một cuộc gọi", plus = true, enabled = count < Settings.MAX_RECENT) {
-                settings.setRecentCount(count + 1)
-            }
-        }
+        CountRow("Số cuộc gọi gần đây", count, max = Settings.MAX_RECENT, onChange = settings::setRecentCount)
+        CountRow(
+            "Số cuộc hiện sẵn", minOf(shownCount, count), max = count, "Vuốt lên để xem thêm",
+            hasLine = true, onChange = settings::setShownCount,
+        )
         SwitchRow(
             "Hiện cuộc gọi bị chặn", showBlocked, "Bấm “Lưu” ở số đó để gỡ chặn",
             hasLine = true, onChange = settings::setShowBlocked,
@@ -288,6 +283,25 @@ private fun Card(content: @Composable ColumnScope.() -> Unit) = Column(
         .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner)),
     content = content,
 )
+
+/** A number of calls, from 1 to [max], with a button on either side to change it. */
+@Composable
+private fun CountRow(
+    title: String,
+    count: Int,
+    max: Int,
+    detail: String? = null,
+    hasLine: Boolean = false,
+    onChange: (Int) -> Unit,
+) = SettingRow(title, detail, Modifier.drawBehind { if (hasLine) drawTopLine(start = Sizes.RowInset) }) {
+    StepButton("$title: bớt một", plus = false, enabled = count > 1) { onChange(count - 1) }
+    BasicText(
+        count.toString(),
+        Modifier.widthIn(min = 44.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        style = Texts.Count,
+    )
+    StepButton("$title: thêm một", plus = true, enabled = count < max) { onChange(count + 1) }
+}
 
 @Composable
 private fun SwitchRow(

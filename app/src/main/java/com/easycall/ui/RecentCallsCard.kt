@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -29,14 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -52,63 +48,69 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.easycall.data.CallDay
 import com.easycall.data.CallKind
+import com.easycall.data.Place
 import com.easycall.data.RecentCall
 import com.easycall.data.Saving
+import com.easycall.data.placeOf
 
 /**
- * First card: the newest calls, one rounded group per day. The list is short, so all of it is laid
- * out at once; that also tells [split] how tall the card can get.
+ * First card: the newest calls, one rounded group per day. [shown] of them are in sight, the others
+ * have to be scrolled to. The list is short, so all of it is laid out at once; that also tells [split]
+ * where each call ends.
  */
 @Composable
 fun RecentCallsCard(
     days: List<CallDay>,
+    shown: Int,
     scroll: ScrollState,
     split: SplitState,
+    modifier: Modifier,
     onCall: (RecentCall) -> Unit,
     onSave: (RecentCall) -> Unit,
 ) {
     val fade = with(LocalDensity.current) { 28.dp.toPx() }
-    Column(
-        Modifier
-            .fadeEdges(top = { scroll.value / fade })
-            .verticalScroll(scroll)
-            .layout { measurable, constraints ->
-                val content = measurable.measure(constraints)
-                split.contentHeight = content.height
-                layout(content.width, content.height) { content.place(0, 0) }
-            }
-            .padding(bottom = 15.dp), // The last row ends above the grip on the divider.
-    ) {
-        if (days.isEmpty()) EmptyNote("Chưa có cuộc gọi nào")
-        for (day in days) key(day.label) {
-            GroupHeading(day.label)
-            Column(
-                Modifier
-                    .padding(horizontal = Sizes.CardMargin)
-                    .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
-            ) {
+    Layout(
+        content = {
+            if (days.isEmpty()) EmptyNote("Chưa có cuộc gọi nào")
+            for (day in days) key(day.label) {
+                GroupHeading(day.label)
                 day.calls.forEachIndexed { index, call ->
-                    key(call.id) { CallRow(call, hasLine = index > 0, onCall, onSave) }
+                    key(call.id) { CallRow(call, placeOf(index, day.calls.size), onCall, onSave) }
                 }
+            }
+        },
+        modifier.fadeEdges(top = { scroll.value / fade }).verticalScroll(scroll),
+    ) { parts, constraints ->
+        val placed = parts.map { it.measure(constraints.copy(minHeight = 0)) }
+        val ends = placed.runningFold(0) { end, part -> end + part.height }.drop(1)
+        val height = ends.lastOrNull() ?: 0
+        val visible = split.fit(ends.filterIndexed { i, _ -> parts[i].layoutId == CallRowId }, height, shown)
+        // The card goes on behind the contacts, so the last call needs that much space below it to come into sight.
+        layout(constraints.maxWidth, height + constraints.minHeight - visible) {
+            // Only what is in sight. The rest would still be found, and called, by a screen reader.
+            val from = scroll.value
+            val to = from + split.top
+            placed.forEachIndexed { i, part ->
+                val start = ends[i] - part.height
+                if (start < to && ends[i] > from) part.place(0, start)
             }
         }
     }
 }
 
+private const val CallRowId = "call"
+
 @Composable
 private fun CallRow(
     call: RecentCall,
-    hasLine: Boolean,
+    place: Place,
     onCall: (RecentCall) -> Unit,
     onSave: (RecentCall) -> Unit,
 ) {
     val glyph = LocalGlyphs.current.of(call.kind)
     val missed = call.kind == CallKind.Missed
     Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = Sizes.RowHeight)
-            .drawBehind { if (hasLine) drawTopLine(start = Sizes.RowInset) },
+        Modifier.layoutId(CallRowId).groupRow(place, lineStart = Sizes.RowInset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Spacer(Modifier.padding(start = 14.dp, end = 12.dp).size(28.dp).drawBehind { drawCentered(glyph) })
@@ -230,13 +232,6 @@ fun SimCard(slot: Int, side: Dp, style: TextStyle, draw: DrawScope.(Path) -> Uni
 fun EmptyNote(text: String) {
     BasicText(text, Modifier.padding(horizontal = 26.dp, vertical = 24.dp), style = Texts.Body)
 }
-
-fun DrawScope.drawTopLine(start: Dp) = drawLine(
-    Colors.Line,
-    Offset(start.toPx(), 0f),
-    Offset(size.width - Sizes.RowInset.toPx(), 0f),
-    strokeWidth = 1.dp.toPx(),
-)
 
 /** On a 20 × 20 grid. */
 private const val SIM_CARD =

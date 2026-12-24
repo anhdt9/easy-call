@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.view.HapticFeedbackConstants
+import com.easycall.data.Place
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -55,6 +58,30 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier, icon: ImageBitmap?
         BasicText(text, style = Texts.Heading)
     }
 }
+
+/** A row of a rounded group. [lineStart] is where the line that parts it from the row above begins. */
+fun Modifier.groupRow(place: Place, lineStart: Dp): Modifier = this
+    .fillMaxWidth()
+    .padding(horizontal = Sizes.CardMargin)
+    .heightIn(min = Sizes.RowHeight)
+    .background(Colors.Card, groupShapes.getValue(place))
+    .drawBehind { if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart) }
+
+private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
+    mapOf(
+        Place.Only to RoundedCornerShape(r),
+        Place.First to RoundedCornerShape(topStart = r, topEnd = r),
+        Place.Middle to RoundedCornerShape(0.dp),
+        Place.Last to RoundedCornerShape(bottomStart = r, bottomEnd = r),
+    )
+}
+
+fun DrawScope.drawTopLine(start: Dp) = drawLine(
+    Colors.Line,
+    Offset(start.toPx(), 0f),
+    Offset(size.width - Sizes.RowInset.toPx(), 0f),
+    strokeWidth = 1.dp.toPx(),
+)
 
 /** The green button. Its touch area is the whole end of the row, well beyond the circle. */
 @Composable

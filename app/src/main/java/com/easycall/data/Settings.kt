@@ -5,8 +5,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
-import kotlin.properties.ReadWriteProperty
-import kotlin.reflect.KProperty
 
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -20,6 +18,23 @@ class Settings(context: Context) {
     fun setRecentCount(count: Int) {
         _recentCount.value = count.coerceIn(1, MAX_RECENT)
         prefs.edit().putInt(RECENT_COUNT, _recentCount.value).apply()
+    }
+
+    private val _shownCount = MutableStateFlow(
+        when {
+            SHOWN_COUNT in prefs -> prefs.getInt(SHOWN_COUNT, 0)
+            // Up to version 1.3 there was a divider to drag instead, and the height it left to the calls was kept.
+            SPLIT_HEIGHT in prefs -> callsWithin(prefs.getFloat(SPLIT_HEIGHT, 0f))
+            else -> 4
+        }
+    )
+
+    /** How many of them show without scrolling. */
+    val shownCount: StateFlow<Int> = _shownCount.asStateFlow()
+
+    fun setShownCount(count: Int) {
+        _shownCount.value = count.coerceIn(1, MAX_RECENT)
+        prefs.edit().putInt(SHOWN_COUNT, _shownCount.value).apply()
     }
 
     private val _showBlocked = MutableStateFlow(prefs.getBoolean(SHOW_BLOCKED, false))
@@ -63,21 +78,6 @@ class Settings(context: Context) {
         prefs.edit().putBoolean(SECOND_CALL_RINGS, ring).apply()
     }
 
-    /** Height of the first card in dp; null until the user moves the divider. */
-    var splitHeight: Float? by storedHeight("split_height")
-
-    /** The same, but only for where the user dragged it to. */
-    var splitHome: Float? by storedHeight("split_home")
-
-    private fun storedHeight(key: String) = object : ReadWriteProperty<Settings, Float?> {
-        override fun getValue(thisRef: Settings, property: KProperty<*>) =
-            if (prefs.contains(key)) prefs.getFloat(key, 0f) else null
-
-        override fun setValue(thisRef: Settings, property: KProperty<*>, value: Float?) {
-            if (value != null) prefs.edit().putFloat(key, value).apply()
-        }
-    }
-
     /**
      * True only the first time it is asked about [question]. Kept out of the preferences, because a
      * backup restores those: a new phone has to ask again.
@@ -87,8 +87,13 @@ class Settings(context: Context) {
     companion object {
         const val MAX_RECENT = 30
         private const val RECENT_COUNT = "recent_count"
+        private const val SHOWN_COUNT = "shown_count"
+        private const val SPLIT_HEIGHT = "split_height"
         private const val SHOW_BLOCKED = "show_blocked"
         private const val BLOCKED_STARTS = "blocked_starts"
         private const val SECOND_CALL_RINGS = "second_call_rings"
+
+        /** How many calls, below the name of their day, fit into a card that is [height] dp tall. */
+        fun callsWithin(height: Float): Int = ((height - 41) / 76).toInt().coerceIn(1, MAX_RECENT)
     }
 }

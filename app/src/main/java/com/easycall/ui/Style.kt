@@ -23,8 +23,6 @@ object Colors {
     val Sim1 = Color(0xFF4876F5)
     val Sim2 = Color(0xFFD9771F)
     val Keypad = Color(0xFF336DEB)
-    val Divider = Color(0xFF3E78F0)
-    val DividerHeld = Color(0xFF8DB1FF)
     val SwitchOn = Color(0xFF3E82F7)
     val SwitchOff = Color(0xFF55545B)
     val Field = Color(0xFF2B2A30)

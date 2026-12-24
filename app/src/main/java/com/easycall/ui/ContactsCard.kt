@@ -7,37 +7,40 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.easycall.data.ContactItem
-import com.easycall.data.Place
 
-/** Second card: favorites, then everybody else by letter. Only the rows on screen exist. */
+/**
+ * Second card: favorites, then everybody else by letter. Only the rows on screen exist. The list begins
+ * behind the calls, [behind] pixels above its title, which stays in sight when it gets to the top.
+ */
 @Composable
 fun ContactsCard(
     items: List<ContactItem>,
     list: LazyListState,
+    behind: () -> Int,
     modifier: Modifier,
     onCall: (ContactItem.Person) -> Unit,
 ) {
@@ -49,6 +52,9 @@ fun ContactsCard(
         state = list,
         contentPadding = PaddingValues(bottom = 96.dp), // The last one can be scrolled clear of the keypad button.
     ) {
+        // Never without any height, or the list would not count it as its start.
+        item(key = "behind") { Layout { _, _ -> layout(0, maxOf(1, behind())) {} } }
+        stickyHeader(key = "title") { Title(count = items.count { it is ContactItem.Person }) }
         if (items.isEmpty()) item { EmptyNote("Danh bạ chưa có ai") }
         items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
             when (item) {
@@ -60,17 +66,24 @@ fun ContactsCard(
 }
 
 @Composable
-private fun PersonRow(person: ContactItem.Person, onCall: (ContactItem.Person) -> Unit) {
-    val hasLine = person.place == Place.Middle || person.place == Place.Last
+private fun Title(count: Int) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = Sizes.CardMargin)
-            .heightIn(min = Sizes.RowHeight)
-            .background(Colors.Card, groupShapes.getValue(person.place))
-            .drawBehind { if (hasLine) drawTopLine(start = 76.dp) },
+            .background(Colors.Background)
+            .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,
+            .semantics(mergeDescendants = true) { heading() } // and those from being read out.
+            .padding(start = 26.dp, end = 26.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        BasicText("Danh bạ", Modifier.weight(1f), style = Texts.Title)
+        BasicText("$count số", style = Texts.Detail)
+    }
+}
+
+@Composable
+private fun PersonRow(person: ContactItem.Person, onCall: (ContactItem.Person) -> Unit) {
+    Row(Modifier.groupRow(person.place, lineStart = 76.dp), verticalAlignment = Alignment.CenterVertically) {
         Avatar(person)
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             BasicText(person.title, style = Texts.Name, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -111,15 +124,6 @@ private fun photoOf(uri: String?): State<ImageBitmap?>? {
     if (uri == null) return null
     val photos = LocalPhotos.current
     return produceState(photos.cached(uri), uri) { if (value == null) value = photos.load(uri) }
-}
-
-private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
-    mapOf(
-        Place.Only to RoundedCornerShape(r),
-        Place.First to RoundedCornerShape(topStart = r, topEnd = r),
-        Place.Middle to RoundedCornerShape(0.dp),
-        Place.Last to RoundedCornerShape(bottomStart = r, bottomEnd = r),
-    )
 }
 
 /** Samsung's pastel pairs, a little deeper so that white initials stand out. */
