@@ -1,0 +1,3 @@
+# The app is small enough to compile all of it ahead of time.
+HSPLcom/easycall/**;->**(**)**
+Lcom/easycall/**;

@@ -1,0 +1,94 @@
+package com.easycall.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
+
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val notBackedUp = context.noBackupFilesDir
+
+    private val _recentCount = MutableStateFlow(prefs.getInt(RECENT_COUNT, 5))
+
+    /** How many calls the first card lists. */
+    val recentCount: StateFlow<Int> = _recentCount.asStateFlow()
+
+    fun setRecentCount(count: Int) {
+        _recentCount.value = count.coerceIn(1, MAX_RECENT)
+        prefs.edit().putInt(RECENT_COUNT, _recentCount.value).apply()
+    }
+
+    private val _showBlocked = MutableStateFlow(prefs.getBoolean(SHOW_BLOCKED, false))
+
+    /** Whether the first card lists the blocked calls too. */
+    val showBlocked: StateFlow<Boolean> = _showBlocked.asStateFlow()
+
+    fun setShowBlocked(show: Boolean) {
+        _showBlocked.value = show
+        prefs.edit().putBoolean(SHOW_BLOCKED, show).apply()
+    }
+
+    private val _blockRules = MutableStateFlow(BlockRule.entries.filter { prefs.getBoolean(it.key, true) }.toSet())
+
+    /** Which incoming calls to turn away: every kind, until the user says otherwise. */
+    val blockRules: StateFlow<Set<BlockRule>> = _blockRules.asStateFlow()
+
+    fun setBlockRule(rule: BlockRule, on: Boolean) {
+        _blockRules.value = if (on) _blockRules.value + rule else _blockRules.value - rule
+        prefs.edit().putBoolean(rule.key, on).apply()
+    }
+
+    private val _blockedStarts =
+        MutableStateFlow(prefs.getString(BLOCKED_STARTS, null)?.split(' ')?.filter { it.isNotEmpty() }.orEmpty())
+
+    /** What [BlockRule.Starts] looks for. */
+    val blockedStarts: StateFlow<List<String>> = _blockedStarts.asStateFlow()
+
+    fun setBlockedStarts(starts: List<String>) {
+        _blockedStarts.value = starts
+        prefs.edit().putString(BLOCKED_STARTS, starts.joinToString(" ")).apply()
+    }
+
+    private val _secondCallRings = MutableStateFlow(prefs.getBoolean(SECOND_CALL_RINGS, true))
+
+    /** Whether [BlockRule.Strangers] lets those through who call again at once: see [StrangerCalls]. */
+    val secondCallRings: StateFlow<Boolean> = _secondCallRings.asStateFlow()
+
+    fun setSecondCallRings(ring: Boolean) {
+        _secondCallRings.value = ring
+        prefs.edit().putBoolean(SECOND_CALL_RINGS, ring).apply()
+    }
+
+    /** Height of the first card in dp; null until the user moves the divider. */
+    var splitHeight: Float? by storedHeight("split_height")
+
+    /** The same, but only for where the user dragged it to. */
+    var splitHome: Float? by storedHeight("split_home")
+
+    private fun storedHeight(key: String) = object : ReadWriteProperty<Settings, Float?> {
+        override fun getValue(thisRef: Settings, property: KProperty<*>) =
+            if (prefs.contains(key)) prefs.getFloat(key, 0f) else null
+
+        override fun setValue(thisRef: Settings, property: KProperty<*>, value: Float?) {
+            if (value != null) prefs.edit().putFloat(key, value).apply()
+        }
+    }
+
+    /**
+     * True only the first time it is asked about [question]. Kept out of the preferences, because a
+     * backup restores those: a new phone has to ask again.
+     */
+    fun isFirstTime(question: String): Boolean = File(notBackedUp, question).createNewFile()
+
+    companion object {
+        const val MAX_RECENT = 30
+        private const val RECENT_COUNT = "recent_count"
+        private const val SHOW_BLOCKED = "show_blocked"
+        private const val BLOCKED_STARTS = "blocked_starts"
+        private const val SECOND_CALL_RINGS = "second_call_rings"
+    }
+}
