@@ -133,8 +133,8 @@ fun removePerson(resolver: ContentResolver, person: StoredPerson) {
     for (contact in person.contacts) resolver.delete(Uri.withAppendedPath(Contacts.CONTENT_LOOKUP_URI, contact), null, null)
 }
 
-fun removeCall(resolver: ContentResolver, id: Long) {
-    resolver.delete(Calls.CONTENT_URI, "${Calls._ID} = ?", arrayOf(id.toString()))
+fun removeCalls(resolver: ContentResolver, ids: Collection<Long>) {
+    for (some in ids.chunked(500)) resolver.delete(Calls.CONTENT_URI, "${Calls._ID} IN (${some.joinToString()})", null)
 }
 
 private fun ContentProviderOperation.Builder.row(id: Long) = withSelection("${Data._ID} = ?", arrayOf(id.toString()))

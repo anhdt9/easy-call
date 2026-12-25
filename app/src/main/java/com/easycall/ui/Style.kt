@@ -79,7 +79,7 @@ class Palette(private val isDark: Boolean) {
     /** The people called most: the same blue as [Newest], a little brighter. */
     val Often = Blend(Color(0xFF34509F), Color(0xFF7C98E6))
 
-    /** The large card with the newest call, and the same when that was missed. */
+    /** The card with the newest call, and the same when that was missed. */
     val Newest = Blend(Color(0xFF2F458F), Color(0xFF4F69B8))
     val NewestMissed = Blend(Color(0xFFAE2844), Color(0xFFD15A70))
     val Sim1 = Color(0xFF3463EE)
@@ -125,8 +125,6 @@ class TextStyles(colors: Palette) {
     val Button = base.copy(color = Color.White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     val Badge = base.copy(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
     val Initials = base.copy(color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em)
-    val HeroName = Title.copy(color = Color.White, fontSize = 24.sp, lineHeight = 30.sp)
-    val HeroDetail = base.copy(color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
     val TileName = base.copy(
         color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),

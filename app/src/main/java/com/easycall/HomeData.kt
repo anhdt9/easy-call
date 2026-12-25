@@ -41,7 +41,7 @@ import com.easycall.data.readContacts
 import com.easycall.data.readPerson
 import com.easycall.data.readSims
 import com.easycall.data.readTalks
-import com.easycall.data.removeCall
+import com.easycall.data.removeCalls
 import com.easycall.data.removePerson
 import com.easycall.data.ruleAgainst
 import com.easycall.data.saveContact
@@ -277,7 +277,7 @@ class HomeData(private val app: EasyCallApp) {
 
     suspend fun remove(person: StoredPerson): Boolean = change { removePerson(resolver, person) }
 
-    suspend fun removeCall(id: Long): Boolean = change { removeCall(resolver, id) }
+    suspend fun removeCalls(ids: Collection<Long>): Boolean = change { removeCalls(resolver, ids) }
 
     /** One at a time, so that a shaky double tap finds what the first tap has done. False when it did not work. */
     private suspend fun change(what: () -> Unit): Boolean = withContext(Dispatchers.IO) {

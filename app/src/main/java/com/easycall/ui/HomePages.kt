@@ -3,6 +3,7 @@ package com.easycall.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -88,9 +89,29 @@ class Pages(
         question = Question("Lưu lại chứ?", "Bạn đã sửa nhưng chưa lưu.", yes = "Lưu", no = "Không lưu", isAlert = false, onNo = { editing = null }) { save() }
     }
 
-    fun askToRemove(call: RecentCall) {
-        question = Question("Xoá cuộc gọi này?", "${call.who}, ${call.moment}", yes = "Xoá", no = "Không xoá", isAlert = true) {
-            actions.whenMayRemoveCalls { scope.launch { if (!data.removeCall(call.id)) say("Chưa xoá được, bạn thử lại nhé") } }
+    /** The calls that are being removed. They leave the page at once, not only when the phone is done with it. */
+    var removed by mutableStateOf(emptySet<Long>())
+        private set
+    private var lastRemoval = 0L
+
+    /** Without a question. The next call moves up under the finger, so the second tap of two must not count. */
+    fun remove(call: RecentCall) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastRemoval < 500) return
+        lastRemoval = now
+        remove(setOf(call.id))
+    }
+
+    fun askToRemove(calls: Set<Long>) {
+        question = Question("Xoá ${calls.size} cuộc gọi?", "Xoá rồi thì không lấy lại được.", yes = "Xoá", no = "Không xoá", isAlert = true) { remove(calls) }
+    }
+
+    private fun remove(calls: Set<Long>) = actions.whenMayRemoveCalls {
+        removed += calls
+        scope.launch {
+            if (data.removeCalls(calls)) return@launch
+            removed -= calls
+            say("Chưa xoá được, bạn thử lại nhé")
         }
     }
 
@@ -119,10 +140,11 @@ fun HomePages(pages: Pages, data: HomeData, contacts: Part<List<ContactItem>>, a
     val caller = LocalContext.current.phoneCaller
     val pictures = rememberLauncherForActivityResult(PickVisualMedia()) { if (it != null) pages.editing?.photo = it }
     HistoryPage(
-        pages.history, data,
+        pages.history, data, pages.removed,
         onCall = { call -> call.number?.let { caller.call(it, call.account) } },
         onSave = { call -> pages.add(number = call.number.orEmpty()) },
-        onRemove = pages::askToRemove,
+        onRemove = { pages.remove(it) },
+        onRemoveAll = pages::askToRemove,
         onAllow = actions::allowCallLog,
         onClose = { pages.history = false },
     )

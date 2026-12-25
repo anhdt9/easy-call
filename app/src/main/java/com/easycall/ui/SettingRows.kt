@@ -203,14 +203,14 @@ fun SwitchRow(
     detail: String? = null,
     hasLine: Boolean = true,
     onChange: (Boolean) -> Unit,
-) = SettingRow(icon, title, detail, hasLine, modifier = Modifier.toggles(on, onChange)) { Switch(on) }
+) = SettingRow(icon, title, detail, hasLine, modifier = Modifier.toggles(on, onChange = onChange)) { Switch(on) }
 
 /** Belongs to the switch above it, and is there only while that one is on. */
 @Composable
 fun SubSwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) = SettingRow(
     null, title, detail, hasLine = false,
     modifier = Modifier
-        .toggles(on, onChange)
+        .toggles(on, onChange = onChange)
         .drawBehind {
             val x = SETTING_START.toPx() + 1.5.dp.toPx()
             val end = 12.dp.toPx()
@@ -220,9 +220,9 @@ fun SubSwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (
 ) { Switch(on) }
 
 @Composable
-private fun Modifier.toggles(on: Boolean, onChange: (Boolean) -> Unit): Modifier {
+fun Modifier.toggles(on: Boolean, role: Role = Role.Switch, onChange: (Boolean) -> Unit): Modifier {
     val view = LocalView.current
-    return toggleable(on, interactionSource = null, indication = null, role = Role.Switch) {
+    return toggleable(on, interactionSource = null, indication = null, role = role) {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         onChange(it)
     }

@@ -76,6 +76,10 @@ data class RecentCall(
 
 data class CallDay(val label: String, val calls: List<RecentCall>)
 
+/** Leaves out the calls with these [ids], and the days that have no others. */
+fun List<CallDay>.without(ids: Set<Long>): List<CallDay> =
+    if (ids.isEmpty()) this else map { day -> day.copy(calls = day.calls.filter { it.id !in ids }) }.filter { it.calls.isNotEmpty() }
+
 /**
  * The newest calls. Those that [withoutStarts] may leave out come on top of the [limit], so that many of them
  * in a row cannot use it up. [appId] is the name of this app, for telling what it has blocked itself.

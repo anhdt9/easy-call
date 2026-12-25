@@ -14,6 +14,7 @@ import com.easycall.data.dayLabel
 import com.easycall.data.duration
 import com.easycall.data.groupByDay
 import com.easycall.data.isBlockedByOthers
+import com.easycall.data.without
 import com.easycall.data.withoutStarts
 import java.time.Instant
 import java.time.LocalDate
@@ -48,6 +49,14 @@ class RecentCallsTest {
 
     private fun book(contacts: Map<String, String?>) =
         buildContactBook(contacts.map { (number, name) -> StoredNumber(number.toLong(), name, number) }) { it }
+
+    @Test
+    fun `without the removed calls, and without a day that has no others`() {
+        val days = group(call("2026-12-24T10:00"), call("2026-12-24T09:00", number = "2"), call("2026-12-23T08:00"))
+        val ids = days.flatMap { it.calls }.map { it.id }
+        assertEquals(days, days.without(emptySet()))
+        assertEquals(listOf(listOf(ids[1])), days.without(setOf(ids[0], ids[2])).map { day -> day.calls.map { it.id } })
+    }
 
     @Test
     fun `calls are split by local day, newest first`() {

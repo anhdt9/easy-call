@@ -1,14 +1,11 @@
 package com.easycall.ui
 
-import android.graphics.Typeface
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,10 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
@@ -40,14 +33,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -62,16 +52,13 @@ import androidx.compose.ui.unit.sp
 import com.easycall.Part
 import com.easycall.data.CallDay
 import com.easycall.data.CallKind
-import com.easycall.data.Face
 import com.easycall.data.Place
-import com.easycall.data.Portrait
 import com.easycall.data.RecentCall
 import com.easycall.data.Saving
 import com.easycall.data.placeOf
-import kotlin.math.max
 
 /**
- * The newest calls: the very last one on a large card in color, the others below, one rounded group per day.
+ * The newest calls, one rounded group per day. The very last one looks like the others, but on a card in color.
  * [shown] of them are in sight, the rest has to be scrolled to. The list is short, so all of it is laid out at
  * once; that also tells [split] where each call ends.
  */
@@ -121,13 +108,13 @@ fun CallsMissing(calls: Part<*>, onAllow: () -> Unit) = when (calls) {
 @Composable
 private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (RecentCall) -> Unit) {
     val newest = days.first().calls.first()
-    key(newest.id) { NewestCall(newest, onCall = { onCall(newest) }, onSave = { onSave(newest) }) }
     for (day in days) key(day.label) {
         val calls = day.calls - newest
-        when {
-            calls.isEmpty() -> {}
-            day == days.first() -> Spacer(Modifier.height(8.dp)) // The card above already says which day it is.
-            else -> GroupHeading(day.label)
+        GroupHeading(day.label, belowTitle = day == days.first())
+        if (day == days.first()) {
+            val blend = if (newest.kind == CallKind.Missed) Colors.NewestMissed else Colors.Newest
+            key(newest.id) { CallRow(newest, Place.Only, onCall = { onCall(newest) }, onSave = { onSave(newest) }, blend = blend) }
+            if (calls.isNotEmpty()) Spacer(Modifier.height(8.dp))
         }
         calls.forEachIndexed { index, call ->
             key(call.id) { CallRow(call, placeOf(index, calls.size), onCall = { onCall(call) }, onSave = { onSave(call) }) }
@@ -137,183 +124,55 @@ private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (Re
 
 private const val CallRowId = "call"
 
-private val HeroButton = 60.dp
+/** While calls are being removed: the whole row can be [chosen], to go together with others, or go alone by the touch of a bin. */
+class Removal(val chosen: Boolean, val onChoose: (Boolean) -> Unit, val onRemove: () -> Unit)
 
-/** The head of a drawn figure may look out of the large card by as much as this. */
-private val HeadRoom = 12.dp
-
-/** How large a drawn figure is, whose shoulders end where the words begin. Hers is the tallest, because of her bun. */
-private fun Face.heroSize(width: Dp) = width * if (this == Face.Mother) 1.02f else 1.1f
-
-@Composable
-private fun NewestCall(call: RecentCall, onCall: () -> Unit, onSave: () -> Unit) {
-    val density = LocalDensity.current
-    val glyphs = LocalGlyphs.current
-    val portrait = call.portrait
-    val drawn = portrait.photo == null && portrait.face != null
-    // Large letters need the room of the picture.
-    val card = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - Sizes.Margin * 2
-    val pictureWidth = minOf(card * 0.32f, 124.dp) * (if (drawn) 1f else 0.78f) / max(1f, density.fontScale)
-    val blend = if (call.kind == CallKind.Missed) Colors.NewestMissed else Colors.Newest
-    Row(
-        Modifier
-            .layoutId(CallRowId)
-            .padding(horizontal = Sizes.Margin)
-            .fillMaxWidth()
-            .heroCard(blend, figure = portrait.face?.takeIf { drawn }, pictureWidth)
-            .padding(top = HeadRoom)
-            .heightIn(min = 110.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (drawn) Spacer(Modifier.width(pictureWidth)) else HeroPicture(portrait, pictureWidth)
-        Column(Modifier.weight(1f).padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(call.moment, Modifier.weight(1f, fill = false), style = Texts.HeroDetail)
-                if (call.simSlot != null) SimBadge(call.simSlot, Color.White, ink = blend.deep)
-            }
-            HeroName(call.title, width = card - pictureWidth - HeroButton - 24.dp)
-            FlowRow(itemVerticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    KindIcon(call.kind, Color.White)
-                    DetailText(call, Texts.HeroDetail)
-                }
-                when (call.saving) {
-                    Saving.Possible -> SaveButton(call.who, Color.White, blend.deep, onSave)
-                    Saving.Done -> BasicText("Đã lưu", Modifier.padding(horizontal = 14.dp, vertical = 8.dp), style = Texts.HeroDetail)
-                    null -> {}
-                }
-            }
-        }
-        if (call.number != null) {
-            Spacer(
-                Modifier
-                    .padding(start = 4.dp)
-                    .size(HeroButton + 20.dp)
-                    .onCall(onCall)
-                    .semantics { contentDescription = "Gọi ${call.who}" }
-                    .drawBehind {
-                        val side = HeroButton.toPx()
-                        drawRoundRect(Color.White, Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side), CornerRadius(side * CORNER))
-                        drawIcon(glyphs.largeCall, Colors.CallSign)
-                    }
-            )
-        } else {
-            Spacer(Modifier.width(16.dp))
-        }
-    }
-}
-
-/** The colored card, with the drawn [figure] standing in its left corner and looking out at the top. */
-@Composable
-private fun Modifier.heroCard(blend: Blend, figure: Face?, width: Dp): Modifier {
-    val pictures = LocalPictures.current
-    val density = LocalDensity.current
-    val somebody = figure?.let { pictures.face(it, with(density) { it.heroSize(width).roundToPx() }) }
-    return drawWithCache {
-        val top = HeadRoom.toPx()
-        val corner = CornerRadius(Sizes.CardCorner.toPx())
-        val card = Path().apply { addRoundRect(RoundRect(Rect(0f, top, size.width, size.height), corner)) }
-        // The same corners below, but nothing to stop the head above.
-        val room = Path().apply { addRoundRect(RoundRect(Rect(0f, -size.height, size.width, size.height), corner)) }
-        // Deep from where the words begin, so that these are easy to read.
-        val color = Brush.linearGradient(
-            0f to blend.bright, 0.42f to blend.deep, 1f to blend.deep,
-            start = Offset(0f, top), end = Offset(size.width, size.height),
-        )
-        val light = Color.White.copy(alpha = 0.13f)
-        onDrawBehind {
-            clipPath(card) {
-                drawRect(color)
-                drawCircle(light, 96.dp.toPx(), Offset(64.dp.toPx(), top + 56.dp.toPx()))
-                drawCircle(light.copy(alpha = 0.07f), 112.dp.toPx(), Offset(size.width - 60.dp.toPx(), size.height + 34.dp.toPx()))
-            }
-            if (somebody != null) clipPath(room) { drawImage(somebody, Offset(-3.dp.toPx(), size.height - somebody.height)) }
-        }
-    }
-}
-
-/** For everybody who is not a drawn figure: the photo, the initials, or a sign for a stranger. */
-@Composable
-private fun HeroPicture(portrait: Portrait, width: Dp) {
-    val density = LocalDensity.current
-    val side = minOf(76.dp, width - 8.dp)
-    val pixels = with(density) { side.roundToPx() }
-    val photo = photoOf(portrait.photo, pixels, pixels, corner = (pixels * CORNER).toInt())
-    Box(
-        Modifier
-            .width(width)
-            .padding(start = 6.dp)
-            .clearAndSetSemantics {}
-            .drawBehind {
-                val corner = Offset((size.width - pixels) / 2, (size.height - pixels) / 2)
-                val radius = CornerRadius(pixels * CORNER)
-                val picture = photo?.value
-                val shape = Size(pixels.toFloat(), pixels.toFloat())
-                if (picture != null) drawImage(picture, corner) else drawRoundRect(Color.White.copy(alpha = 0.22f), corner, shape, radius)
-                if (picture != null) drawRoundRect(Color.White, corner, shape, radius, style = Stroke(2.5.dp.toPx()))
-                if (picture == null && portrait.initials == null) icon(PERSON, side * 0.6f)
-            },
-        Alignment.Center,
-    ) {
-        // Not in the way of a photo, which may take a moment to be read.
-        if (portrait.initials != null && photo?.value == null) {
-            val letters = Texts.Initials.copy(fontSize = with(density) { (side * 0.4f).toSp() })
-            BasicText(portrait.initials, style = letters, maxLines = 1, softWrap = false)
-        }
-    }
-}
-
-/** Written as large as it can be, on two lines if they are needed. */
-@Composable
-private fun HeroName(name: String, width: Dp) {
-    val density = LocalDensity.current
-    val style = Texts.HeroName
-    val letters = LocalFontFamilyResolver.current.resolve(style.fontFamily, style.fontWeight!!).value as Typeface
-    val (lines, size) = remember(name, density, width, letters) {
-        val largest = with(density) { style.fontSize.toDp().value }
-        fitName(name, width.value, one = largest, two = largest * 0.94f, widthsIn(letters, style), smallest = 16f)
-    }
-    val fontSize = with(density) { size.dp.toSp() }
-    BasicText(
-        lines.joinToString("\n"),
-        style = style.copy(fontSize = fontSize, lineHeight = fontSize * 1.24f),
-        maxLines = lines.size,
-        overflow = TextOverflow.Ellipsis,
-    )
-}
-
-/** Ends with a bin instead of the green button when [onRemove] is given. */
+/**
+ * For [removal] it has a mark in the place of the picture, and a bin in that of the green button. With a [blend] it is
+ * a card in that color, and everything on it white.
+ */
 @Composable
 fun CallRow(
     call: RecentCall,
     place: Place,
     onCall: () -> Unit,
     onSave: () -> Unit,
+    modifier: Modifier = Modifier,
     saving: Saving? = call.saving,
-    onRemove: (() -> Unit)? = null,
+    removal: Removal? = null,
+    blend: Blend? = null,
 ) {
-    val missed = call.kind == CallKind.Missed
-    val detail = if (missed) Texts.Detail.copy(color = Colors.Alert) else Texts.Detail
+    val ink = if (blend != null) Color.White else if (call.kind == CallKind.Missed) Colors.Alert else null
+    val name = if (ink != null) Texts.Name.copy(color = ink) else Texts.Name
+    val detail = if (ink != null) Texts.Detail.copy(color = ink) else Texts.Detail
     Row(
-        Modifier.layoutId(CallRowId).groupRow(place, lineStart = Sizes.NameStart),
+        modifier
+            .layoutId(CallRowId)
+            .then(if (removal == null) Modifier else Modifier.toggles(removal.chosen, Role.Checkbox, removal.onChoose))
+            .then(if (blend == null) Modifier.groupRow(place, lineStart = Sizes.NameStart) else Modifier.cardIn(blend)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(call.portrait, Modifier.padding(start = Sizes.Inset, end = Sizes.NameStart - Sizes.Inset - Sizes.Avatar))
+        val beforeName = Modifier.padding(start = Sizes.Inset, end = Sizes.NameStart - Sizes.Inset - Sizes.Avatar)
+        if (removal == null) Avatar(call.portrait, beforeName) else Mark(removal.chosen, beforeName)
         val title = @Composable { modifier: Modifier ->
             BasicText(
                 call.title, modifier,
-                style = if (missed) Texts.Name.copy(color = Colors.Alert) else Texts.Name,
+                style = name,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
         val what = @Composable { modifier: Modifier ->
             Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                KindIcon(call.kind, colorOf(call.kind))
+                KindIcon(call.kind, if (blend != null) Color.White else colorOf(call.kind))
                 DetailText(call, detail)
             }
         }
         val sim = @Composable {
-            if (call.simSlot != null) SimBadge(call.simSlot, if (call.simSlot == 1) Colors.Sim1 else Colors.Sim2, ink = Color.White)
+            when {
+                call.simSlot == null -> {}
+                blend != null -> SimBadge(call.simSlot, Color.White, ink = blend.deep)
+                else -> SimBadge(call.simSlot, if (call.simSlot == 1) Colors.Sim1 else Colors.Sim2, ink = Color.White)
+            }
         }
         if (saving == null) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
@@ -337,10 +196,10 @@ fun CallRow(
                 },
                 extra = {
                     if (saving == Saving.Possible) {
-                        SaveButton(call.who, Colors.Inset, Colors.Text, onSave)
+                        SaveButton(call.who, if (blend != null) Color.White else Colors.Inset, blend?.deep ?: Colors.Text, onSave)
                     } else {
                         // About as wide as the button it takes the place of, so that the number stays as it is.
-                        BasicText("Đã lưu", Modifier.padding(horizontal = 10.dp, vertical = 10.dp), style = Texts.Detail)
+                        BasicText("Đã lưu", Modifier.padding(horizontal = 10.dp, vertical = 10.dp), style = if (blend != null) detail else Texts.Detail)
                     }
                 },
             )
@@ -350,11 +209,38 @@ fun CallRow(
             }
         }
         when {
-            onRemove != null -> RemoveButton("Xoá cuộc gọi của ${call.who}, ${call.moment}", onRemove)
-            call.number != null -> CallButton("Gọi ${call.who}", onCall)
+            removal != null -> RemoveButton("Xoá cuộc gọi của ${call.who}, ${call.moment}", removal.onRemove)
+            call.number != null -> CallButton("Gọi ${call.who}", inWhite = blend != null, onCall)
             else -> NoCallButton()
         }
     }
+}
+
+/** As large as a row of a group, but a card of its own. Deep from where the words begin, so that these are easy to read. */
+private fun Modifier.cardIn(blend: Blend): Modifier = this
+    .fillMaxWidth()
+    .padding(horizontal = Sizes.Margin)
+    .heightIn(min = Sizes.RowHeight)
+    .drawWithCache {
+        val color = Brush.horizontalGradient(0f to blend.bright, 0.3f to blend.deep, 1f to blend.deep)
+        val corner = CornerRadius(Sizes.CardCorner.toPx())
+        onDrawBehind { drawRoundRect(color, cornerRadius = corner) }
+    }
+
+/** Whether a row is chosen: a ring, or a blue circle with a hook. As wide as a picture. */
+@Composable
+private fun Mark(chosen: Boolean, modifier: Modifier) {
+    val hook = LocalGlyphs.current.chosen
+    Spacer(
+        modifier.size(Sizes.Avatar).drawBehind {
+            if (chosen) {
+                drawCircle(Colors.Accent.deep, 15.dp.toPx())
+                drawIcon(hook, Color.White)
+            } else {
+                drawCircle(Colors.Hint, 14.dp.toPx(), style = Stroke(2.dp.toPx()))
+            }
+        }
+    )
 }
 
 /** On one line if possible, and if need be in fewer words. */

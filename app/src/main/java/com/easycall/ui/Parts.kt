@@ -139,16 +139,23 @@ fun DrawScope.drawTopLine(start: Dp, end: Dp = 14.dp) = drawLine(
     strokeWidth = 1.dp.toPx(),
 )
 
-/** The green button. Its touch area is the whole end of the row, well beyond what can be seen of it. */
+/** The green button, or a white one with a green sign for on a color. Its touch area is the whole end of the row, well beyond what can be seen of it. */
 @Composable
-fun CallButton(label: String, onClick: () -> Unit) {
-    val button = LocalGlyphs.current.callButton
+fun CallButton(label: String, inWhite: Boolean = false, onClick: () -> Unit) {
+    val glyphs = LocalGlyphs.current
     Spacer(
         Modifier
             .size(CallButtonWidth, Sizes.RowHeight)
             .onCall(onClick)
             .semantics { contentDescription = label }
-            .drawBehind { drawCentered(button) }
+            .drawBehind {
+                if (inWhite) {
+                    drawSquare(Color.White)
+                    drawIcon(glyphs.call, Colors.CallSign)
+                } else {
+                    drawCentered(glyphs.callButton)
+                }
+            }
     )
 }
 
@@ -156,17 +163,26 @@ fun CallButton(label: String, onClick: () -> Unit) {
 @Composable
 fun RemoveButton(label: String, onClick: () -> Unit) {
     val icon = LocalGlyphs.current.trash
+    val view = LocalView.current
     Spacer(
         Modifier
             .size(CallButtonWidth, Sizes.RowHeight)
-            .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = Springy, role = Role.Button) {
+                view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                onClick()
+            }
             .semantics { contentDescription = label }
             .drawBehind {
-                val side = Sizes.CallButton.toPx()
-                drawRoundRect(Colors.Inset, Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side), CornerRadius(side * CORNER))
+                drawSquare(Colors.Inset)
                 drawIcon(icon, Colors.Alert)
             }
     )
+}
+
+/** What is behind the sign of a button at the end of a row. */
+private fun DrawScope.drawSquare(color: Color) {
+    val side = Sizes.CallButton.toPx()
+    drawRoundRect(color, Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side), CornerRadius(side * CORNER))
 }
 
 /** Where there is nobody to call back. */

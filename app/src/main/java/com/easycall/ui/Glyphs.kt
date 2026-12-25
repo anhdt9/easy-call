@@ -70,6 +70,7 @@ class Glyphs(density: Density) {
     val pencil = density.line("M4.500,19.500L5.500,15L15.800,4.700a2.100,2.100 0 0,1 3,0l0.500,0.500a2.100,2.100 0 0,1 0,3L9,18.500zM13.500,7L17,10.500", 25.dp, 2.3f)
     val trash = density.line("M4.500,6.500H19.500M9,6.500V4.500H15V6.500M6.500,6.500L7.300,19.500H16.700L17.500,6.500M10.200,10.500V15.500M13.800,10.500V15.500", 25.dp, 2.2f)
     val check = density.line("M5,12.500L10,17.500L19.500,7", 26.dp, 3f)
+    val chosen = density.line("M5,12.500L10,17.500L19.500,7", 19.dp, 3.6f)
     val add = density.line("M12,5V19M5,12H19", 24.dp, 2.8f)
     val star = density.solid(STAR, 18.dp)
     val keys = density.picture(29.dp) {
