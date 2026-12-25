@@ -7,10 +7,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.easycall.data.Letters
+import com.easycall.data.Settings
 import com.easycall.data.Theme
 import com.easycall.ui.Colors
 import com.easycall.ui.LocalGlyphs
@@ -36,8 +42,19 @@ abstract class LookActivity : ComponentActivity() {
     }
 
     protected fun show(content: @Composable () -> Unit) = setContent {
-        val glyphs = pictures.glyphs(LocalDensity.current)
-        CompositionLocalProvider(LocalGlyphs provides glyphs, LocalPictures provides pictures) { content() }
+        val density = densityFor(settings.letters.collectAsState().value)
+        val glyphs = pictures.glyphs(density)
+        CompositionLocalProvider(LocalDensity provides density, LocalGlyphs provides glyphs, LocalPictures provides pictures) { content() }
+    }
+
+    /** Asked from a context with that size, because Android lets headings grow less than small letters. */
+    @Composable
+    private fun densityFor(letters: Letters): Density {
+        val phone = LocalConfiguration.current
+        return remember(phone, letters) {
+            val wanted = Configuration(phone).apply { fontScale = Settings.fontScale(letters, phone.fontScale) }
+            Density(createConfigurationContext(wanted))
+        }
     }
 
     /** Puts the plain background in the place of the launch picture. */

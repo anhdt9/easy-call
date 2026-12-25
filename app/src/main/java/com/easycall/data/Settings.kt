@@ -15,6 +15,13 @@ enum class Theme(val key: String) {
     LikePhone("phone"),
 }
 
+/** How large the letters are. [scale] is what Android would call them; the phone's own size counts only if it is above 1. */
+enum class Letters(val key: String, val scale: Float) {
+    Medium("medium", 0.85f),
+    Large("large", 1f),
+    VeryLarge("very_large", 1.2f),
+}
+
 /** The only file that goes into a backup, see res/xml: whom the app shows and who has called stays on the phone. */
 private const val FILE = "settings"
 
@@ -31,6 +38,17 @@ class Settings(private val context: Context) {
     fun setTheme(theme: Theme) {
         _theme.value = theme
         prefs.edit().putString(THEME, theme.key).apply()
+    }
+
+    private val _letters = MutableStateFlow(
+        prefs.getString(LETTERS, null).let { key -> Letters.entries.find { it.key == key } } ?: Letters.Large
+    )
+
+    val letters: StateFlow<Letters> = _letters.asStateFlow()
+
+    fun setLetters(letters: Letters) {
+        _letters.value = letters
+        prefs.edit().putString(LETTERS, letters.key).apply()
     }
 
     private val _recentCount = MutableStateFlow(prefs.getInt(RECENT_COUNT, 5))
@@ -133,6 +151,7 @@ class Settings(private val context: Context) {
     companion object {
         const val MAX_RECENT = 30
         private const val THEME = "theme"
+        private const val LETTERS = "letters"
         private const val RECENT_COUNT = "recent_count"
         private const val SHOWN_COUNT = "shown_count"
         private const val SPLIT_HEIGHT = "split_height"
@@ -140,6 +159,13 @@ class Settings(private val context: Context) {
         private const val SHOW_BLOCKED_STARTS = "show_blocked_starts"
         private const val BLOCKED_STARTS = "blocked_starts"
         private const val SECOND_CALL_RINGS = "second_call_rings"
+
+        /** The size for somebody who has chosen [letters] on a phone whose own size is [phone]. Never less than there, if that is large. */
+        fun fontScale(letters: Letters, phone: Float): Float =
+            (letters.scale * phone.coerceAtLeast(1f)).coerceAtMost(phone.coerceAtLeast(LARGEST))
+
+        /** What Android itself offers at most, and what every page has been made for. */
+        private const val LARGEST = 2f
 
         /** How many calls, below the name of their day, fit into a card that is [height] dp tall. */
         fun callsWithin(height: Float): Int = ((height - 41) / 76).toInt().coerceIn(1, MAX_RECENT)

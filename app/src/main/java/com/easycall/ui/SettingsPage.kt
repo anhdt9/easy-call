@@ -31,7 +31,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import com.easycall.data.Letters
 import com.easycall.data.Settings
 import com.easycall.data.Theme
 
@@ -43,6 +45,7 @@ fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions
     Page(visible, "Cài đặt", onClose) {
         RecentCallsSettings(settings)
         BlockingSummary(settings, blocker) { blockingOpen = true }
+        LettersSetting(settings)
         ThemeSetting(settings)
         OtherSettings(settings, actions)
     }
@@ -81,29 +84,57 @@ private fun BlockingSummary(settings: Settings, blocker: Blocker, onOpen: () -> 
     }
 }
 
+/** Every choice is written as large as it makes the letters. */
+@Composable
+private fun LettersSetting(settings: Settings) {
+    val letters by settings.letters.collectAsState()
+
+    @Composable
+    fun RowScope.Option(name: String, size: Letters) {
+        val fontSize = with(LocalDensity.current) { (18.dp * size.scale).toSp() }
+        Choice(name, null, letters == size, fontSize) { settings.setLetters(size) }
+    }
+    GroupHeading("Cỡ chữ")
+    Choices {
+        Option("Vừa", Letters.Medium)
+        Option("To", Letters.Large)
+        Option("Rất to", Letters.VeryLarge)
+    }
+}
+
 @Composable
 private fun ThemeSetting(settings: Settings) {
     val glyphs = LocalGlyphs.current
     val theme by settings.theme.collectAsState()
     GroupHeading("Giao diện")
-    Row(
-        Modifier
-            .padding(horizontal = Sizes.Margin)
-            .fillMaxWidth()
-            .height(IntrinsicSize.Min) // All as high as the one whose name needs two lines.
-            .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
-            .padding(6.dp)
-            .selectableGroup(),
-    ) {
+    Choices {
         Choice("Sáng", glyphs.sun, theme == Theme.Light) { settings.setTheme(Theme.Light) }
         Choice("Tối", glyphs.moon, theme == Theme.Dark) { settings.setTheme(Theme.Dark) }
         Choice("Theo máy", glyphs.phone, theme == Theme.LikePhone) { settings.setTheme(Theme.LikePhone) }
     }
 }
 
-/** One of several names side by side, of which one is chosen. */
+/** Several names side by side, of which one is chosen. */
 @Composable
-private fun RowScope.Choice(name: String, icon: ImageBitmap, chosen: Boolean, onChoose: () -> Unit) {
+private fun Choices(content: @Composable RowScope.() -> Unit) = Row(
+    Modifier
+        .padding(horizontal = Sizes.Margin)
+        .fillMaxWidth()
+        .height(IntrinsicSize.Min) // All as high as the one whose name needs two lines.
+        .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
+        .padding(6.dp)
+        .selectableGroup(),
+    content = content,
+)
+
+@Composable
+private fun RowScope.Choice(
+    name: String,
+    icon: ImageBitmap?,
+    chosen: Boolean,
+    fontSize: TextUnit = Texts.Choice.fontSize,
+    onChoose: () -> Unit,
+) {
     val view = LocalView.current
     val color = if (chosen) Color.White else Colors.Text
     Row(
@@ -120,8 +151,8 @@ private fun RowScope.Choice(name: String, icon: ImageBitmap, chosen: Boolean, on
         Alignment.CenterVertically,
     ) {
         // Large letters need the room for themselves.
-        if (LocalDensity.current.fontScale < 1.15f) Spacer(Modifier.size(22.dp).drawBehind { drawIcon(icon, color) })
-        BasicText(name, style = Texts.Choice.copy(color = color))
+        if (icon != null && LocalDensity.current.fontScale < 1.15f) Spacer(Modifier.size(22.dp).drawBehind { drawIcon(icon, color) })
+        BasicText(name, style = Texts.Choice.copy(color = color, fontSize = fontSize))
     }
 }
 

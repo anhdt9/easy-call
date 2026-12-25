@@ -76,6 +76,9 @@ class Palette(private val isDark: Boolean) {
     val Call = Blend(Color(0xFF0B7F3F), Color(0xFF17A34F))
     val Accent = Blend(Color(0xFF3557E6), Color(0xFF5B7DFF))
 
+    /** The people called most: the same blue as [Newest], a little brighter. */
+    val Often = Blend(Color(0xFF34509F), Color(0xFF7C98E6))
+
     /** The large card with the newest call, and the same when that was missed. */
     val Newest = Blend(Color(0xFF2F458F), Color(0xFF4F69B8))
     val NewestMissed = Blend(Color(0xFFAE2844), Color(0xFFD15A70))
@@ -125,7 +128,7 @@ class TextStyles(colors: Palette) {
     val HeroName = Title.copy(color = Color.White, fontSize = 24.sp, lineHeight = 30.sp)
     val HeroDetail = base.copy(color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
     val TileName = base.copy(
-        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
+        color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 }

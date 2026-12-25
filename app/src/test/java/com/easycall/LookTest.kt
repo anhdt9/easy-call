@@ -2,7 +2,10 @@ package com.easycall
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.easycall.data.Letters
+import com.easycall.data.Settings
 import com.easycall.ui.Look
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,8 +43,18 @@ class LookTest {
                 check("$name: white on $button", Color.White, color, 3f)
             }
             check("$name: initials and icons on their quiet ground", OnQuiet, Quiet, 4.5f)
-            for ((card, blend) in listOf("newest" to Newest, "missed" to NewestMissed)) check("$name: white letters on the $card call", Color.White, blend.deep, 4.5f)
+            for ((card, blend) in listOf("newest" to Newest, "missed" to NewestMissed, "often" to Often)) check("$name: white letters on the card for $card", Color.White, blend.deep, 4.5f)
             check("$name: sign for calling", CallSign, Color.White, 4f)
         }
+    }
+
+    @Test
+    fun `the letters are as large as chosen, whatever the phone has, but never smaller than there if that is large`() {
+        for (phone in listOf(0.8f, 1f)) {
+            assertEquals(listOf(0.85f, 1f, 1.2f), Letters.entries.map { Settings.fontScale(it, phone) })
+        }
+        assertEquals(1.3f, Settings.fontScale(Letters.Large, 1.3f), 0.001f)
+        assertEquals("no larger than Android itself", 2f, Settings.fontScale(Letters.VeryLarge, 1.8f), 0.001f)
+        assertEquals("some phones offer more", 2.3f, Settings.fontScale(Letters.VeryLarge, 2.3f), 0.001f)
     }
 }
