@@ -25,7 +25,7 @@ enum class Letters(val key: String, val scale: Float) {
 /** The only file that goes into a backup, see res/xml: whom the app shows and who has called stays on the phone. */
 private const val FILE = "settings"
 
-class Settings(private val context: Context) {
+class Settings(context: Context) {
     private val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private val notBackedUp = context.noBackupFilesDir
 
@@ -129,16 +129,6 @@ class Settings(private val context: Context) {
         prefs.edit().putBoolean(SECOND_CALL_RINGS, ring).apply()
     }
 
-    private val _staysReady = MutableStateFlow(context.staysReady)
-
-    /** Whether the app keeps running after it has been closed, so that it opens at once. */
-    val staysReady: StateFlow<Boolean> = _staysReady.asStateFlow()
-
-    fun setStaysReady(on: Boolean) {
-        _staysReady.value = on
-        context.staysReady = on
-    }
-
     /**
      * True only the first time it is asked about [question]. Kept out of the preferences, because a
      * backup restores those: a new phone has to ask again.
@@ -171,12 +161,3 @@ class Settings(private val context: Context) {
         fun callsWithin(height: Float): Int = ((height - 41) / 76).toInt().coerceIn(1, MAX_RECENT)
     }
 }
-
-/** The same as [Settings.staysReady], outside the encrypted storage: it counts before the first unlock. */
-var Context.staysReady: Boolean
-    get() = readyPrefs.getBoolean(STAYS_READY, true)
-    private set(on) = readyPrefs.edit().putBoolean(STAYS_READY, on).apply()
-
-private const val STAYS_READY = "stays_ready"
-
-private val Context.readyPrefs get() = createDeviceProtectedStorageContext().getSharedPreferences("ready", Context.MODE_PRIVATE)

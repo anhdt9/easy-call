@@ -17,14 +17,20 @@ import android.provider.ContactsContract
 import android.util.Log
 import com.easycall.data.BlockRule
 import com.easycall.data.CallDay
+import com.easycall.data.CallKind
 import com.easycall.data.ContactBook
 import com.easycall.data.ContactItem
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.HelpCalls
+import com.easycall.data.LoggedCall
 import com.easycall.data.OftenCalled
 import com.easycall.data.Sim
+import com.easycall.data.StoredPerson
 import com.easycall.data.StrangerCalls
+import com.easycall.data.TypedNumber
+import com.easycall.data.addPerson
 import com.easycall.data.buildContactBook
+import com.easycall.data.changePerson
 import com.easycall.data.displayNumber
 import com.easycall.data.groupByDay
 import com.easycall.data.mayBeCallingBack
@@ -32,11 +38,16 @@ import com.easycall.data.mayBeInContacts
 import com.easycall.data.readCallLog
 import com.easycall.data.readCalledLately
 import com.easycall.data.readContacts
+import com.easycall.data.readPerson
 import com.easycall.data.readSims
 import com.easycall.data.readTalks
+import com.easycall.data.removeCall
+import com.easycall.data.removePerson
 import com.easycall.data.ruleAgainst
 import com.easycall.data.saveContact
 import com.easycall.data.withoutStarts
+import com.easycall.ui.readJpeg
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -71,6 +82,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+
+/** The calls of the page with all of them, and only the missed ones. */
+data class History(val all: List<CallDay>, val missed: List<CallDay>)
 
 /** Something the app reads from the phone, as far as it has got with it. */
 sealed interface Part<out T> {
@@ -157,6 +171,22 @@ class HomeData(private val app: EasyCallApp) {
         }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
     }
 
+    /** Every call the phone remembers, each on its own. Only read while somebody looks; begins with the newest ones. */
+    fun history(): Flow<Part<History>> {
+        val all = keepCurrent(CallLog.Calls.CONTENT_URI, mayReadCalls, merge(settings.showBlocked.drop(1), hiddenStarts.drop(1))) {
+            readCallLog(resolver, limit = 5_000, settings.showBlocked.value, startsToHide(), app.packageName)
+        }.onStart { emit(log.value) }
+        return combine(all, sims, book, app.clockChanges()) { all, sims, book, _ ->
+            val contacts = book.value ?: ContactBook(emptyList())
+            all.map {
+                val calls = if (book is Part.Ready) it.withoutStarts(startsToHide(), contacts) else it
+                fun days(calls: List<LoggedCall>) =
+                    groupByDay(calls, rows = calls.size, sims.orEmpty(), contacts, ::displayNumber, each = true)
+                History(days(calls), days(calls.filter { call -> call.kind == CallKind.Missed }))
+            }
+        }.flowOn(Dispatchers.Default)
+    }
+
     /** Whether the lists are on the screen. */
     val isSeen = MutableStateFlow(false)
 
@@ -229,13 +259,33 @@ class HomeData(private val app: EasyCallApp) {
      * Puts a number into the phone's contacts, under a name that is the number again. From then on it
      * is not blocked any more. False when that did not work.
      */
-    suspend fun save(number: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun save(number: String): Boolean = change { saveContact(resolver, displayNumber(number)) }
+
+    /** Whoever has this number by now, or null. */
+    fun personWith(number: String): Person? = book.value.value?.personWith(number)
+
+    /** Everything that can be changed about somebody. Null when they are gone, or cannot be read. */
+    suspend fun read(person: Person): StoredPerson? = withContext(Dispatchers.IO) {
+        runCatching { readPerson(resolver, person) }.onFailure { Log.w("EasyCall", "Could not read a contact", it) }.getOrNull()
+    }
+
+    /** Changes the [person], or adds somebody when that is null. [photo] is a picture to be read, or null for no new one. */
+    suspend fun save(person: StoredPerson?, name: String, numbers: List<TypedNumber>, photo: Uri?): Boolean = change {
+        val jpeg = photo?.let { resolver.readJpeg(it) ?: throw IOException("Could not read the picture") }
+        if (person == null) addPerson(resolver, name, numbers.map { it.text }, jpeg) else changePerson(resolver, person, name, numbers, jpeg)
+    }
+
+    suspend fun remove(person: StoredPerson): Boolean = change { removePerson(resolver, person) }
+
+    suspend fun removeCall(id: Long): Boolean = change { removeCall(resolver, id) }
+
+    /** One at a time, so that a shaky double tap finds what the first tap has done. False when it did not work. */
+    private suspend fun change(what: () -> Unit): Boolean = withContext(Dispatchers.IO) {
         try {
-            // One at a time, so that a shaky double tap finds the contact the first tap has made.
-            saving.withLock { saveContact(resolver, displayNumber(number)) }
+            saving.withLock { what() }
             true
         } catch (trouble: Exception) {
-            Log.w("EasyCall", "Could not save a contact", trouble)
+            Log.w("EasyCall", "Could not change the phone's lists", trouble)
             false
         }
     }

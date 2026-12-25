@@ -88,12 +88,7 @@ fun RecentCallsCard(
 ) {
     Layout(
         content = {
-            when (days) {
-                Part.Loading -> Notice("Đang mở…")
-                Part.NotAllowed -> Notice("Easy Call chưa được xem các cuộc gọi gần đây.", "Cho phép", onAllow)
-                Part.Failed -> Notice("Chưa đọc được các cuộc gọi. Đang thử lại…")
-                is Part.Ready -> if (days.value.isEmpty()) Notice("Chưa có cuộc gọi nào") else Calls(days.value, onCall, onSave)
-            }
+            if (days is Part.Ready && days.value.isNotEmpty()) Calls(days.value, onCall, onSave) else CallsMissing(days, onAllow)
         },
         modifier.fadeEdges(above = { scroll.value }).verticalScroll(scroll),
     ) { parts, constraints ->
@@ -112,6 +107,15 @@ fun RecentCallsCard(
             }
         }
     }
+}
+
+/** Says why there are none. */
+@Composable
+fun CallsMissing(calls: Part<*>, onAllow: () -> Unit) = when (calls) {
+    Part.Loading -> Notice("Đang mở…")
+    Part.NotAllowed -> Notice("Easy Call chưa được xem các cuộc gọi gần đây.", "Cho phép", onAllow)
+    Part.Failed -> Notice("Chưa đọc được các cuộc gọi. Đang thử lại…")
+    is Part.Ready -> Notice("Chưa có cuộc gọi nào")
 }
 
 @Composable
@@ -278,8 +282,16 @@ private fun HeroName(name: String, width: Dp) {
     )
 }
 
+/** Ends with a bin instead of the green button when [onRemove] is given. */
 @Composable
-private fun CallRow(call: RecentCall, place: Place, onCall: () -> Unit, onSave: () -> Unit) {
+fun CallRow(
+    call: RecentCall,
+    place: Place,
+    onCall: () -> Unit,
+    onSave: () -> Unit,
+    saving: Saving? = call.saving,
+    onRemove: (() -> Unit)? = null,
+) {
     val missed = call.kind == CallKind.Missed
     val detail = if (missed) Texts.Detail.copy(color = Colors.Alert) else Texts.Detail
     Row(
@@ -303,7 +315,7 @@ private fun CallRow(call: RecentCall, place: Place, onCall: () -> Unit, onSave: 
         val sim = @Composable {
             if (call.simSlot != null) SimBadge(call.simSlot, if (call.simSlot == 1) Colors.Sim1 else Colors.Sim2, ink = Color.White)
         }
-        if (call.saving == null) {
+        if (saving == null) {
             Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
                 Row {
                     title(Modifier.weight(1f).alignByBaseline())
@@ -324,7 +336,7 @@ private fun CallRow(call: RecentCall, place: Place, onCall: () -> Unit, onSave: 
                     }
                 },
                 extra = {
-                    if (call.saving == Saving.Possible) {
+                    if (saving == Saving.Possible) {
                         SaveButton(call.who, Colors.Inset, Colors.Text, onSave)
                     } else {
                         // About as wide as the button it takes the place of, so that the number stays as it is.
@@ -337,7 +349,11 @@ private fun CallRow(call: RecentCall, place: Place, onCall: () -> Unit, onSave: 
                 sim()
             }
         }
-        if (call.number != null) CallButton("Gọi ${call.who}", onCall) else NoCallButton()
+        when {
+            onRemove != null -> RemoveButton("Xoá cuộc gọi của ${call.who}, ${call.moment}", onRemove)
+            call.number != null -> CallButton("Gọi ${call.who}", onCall)
+            else -> NoCallButton()
+        }
     }
 }
 

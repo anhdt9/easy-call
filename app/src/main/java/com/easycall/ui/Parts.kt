@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -64,14 +65,24 @@ fun PageTitle(text: String, modifier: Modifier) = BasicText(
 
 /** The top of a page that lies over another one. */
 @Composable
-fun PageHeader(title: String, onClose: () -> Unit) {
+fun PageHeader(title: String, onClose: () -> Unit, end: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = Sizes.Margin - 4.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = Sizes.Margin - 4.dp, end = Sizes.Margin - 4.dp, top = 6.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RoundButton("Quay lại", LocalGlyphs.current.back, onClick = onClose)
-        PageTitle(title, Modifier.weight(1f).padding(start = 8.dp))
+        PageTitle(title, Modifier.weight(1f).padding(horizontal = 8.dp))
+        end()
     }
+}
+
+/** Itself, and once it is null what it was before: for what is still to be seen while it leaves the screen. */
+@Composable
+fun <T : Any> lastOf(value: T?): T? {
+    val last = remember { arrayOfNulls<Any>(1) }
+    if (value != null) last[0] = value
+    @Suppress("UNCHECKED_CAST")
+    return last[0] as T?
 }
 
 /** An icon on a small card, 48 dp wide, and touched on 56. */
@@ -141,6 +152,23 @@ fun CallButton(label: String, onClick: () -> Unit) {
     )
 }
 
+/** In the place of the green button, and as large. */
+@Composable
+fun RemoveButton(label: String, onClick: () -> Unit) {
+    val icon = LocalGlyphs.current.trash
+    Spacer(
+        Modifier
+            .size(CallButtonWidth, Sizes.RowHeight)
+            .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .drawBehind {
+                val side = Sizes.CallButton.toPx()
+                drawRoundRect(Colors.Inset, Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side), CornerRadius(side * CORNER))
+                drawIcon(icon, Colors.Alert)
+            }
+    )
+}
+
 /** Where there is nobody to call back. */
 @Composable
 fun NoCallButton() = Spacer(Modifier.width(CallButtonWidth))
@@ -159,13 +187,13 @@ fun Modifier.onCall(onClick: () -> Unit): Modifier {
 
 /** Full-width button for the main action of a page. Not green, because that means calling. */
 @Composable
-fun WideButton(text: String, onClick: () -> Unit) {
+fun WideButton(text: String, color: Blend = Colors.Accent, onClick: () -> Unit) {
     BasicText(
         text,
         Modifier
             .fillMaxWidth()
             .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-            .blend(Colors.Accent, corner = 22.dp)
+            .blend(color, corner = 22.dp)
             .padding(horizontal = 16.dp, vertical = 16.dp),
         style = Texts.Button,
     )
@@ -183,7 +211,7 @@ fun Notice(text: String, button: String? = null, onClick: () -> Unit = {}) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BasicText(text, style = Texts.Body)
-        if (button != null) WideButton(button, onClick)
+        if (button != null) WideButton(button, onClick = onClick)
     }
 }
 

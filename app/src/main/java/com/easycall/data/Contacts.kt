@@ -1,14 +1,9 @@
 package com.easycall.data
 
-import android.content.ContentProviderOperation
 import android.content.ContentResolver
 import android.os.SystemClock
-import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Phone
-import android.provider.ContactsContract.CommonDataKinds.StructuredName
-import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.DisplayNameSources
-import android.provider.ContactsContract.RawContacts
 import java.text.CollationKey
 import java.text.Collator
 import java.text.Normalizer
@@ -157,27 +152,12 @@ fun readContacts(resolver: ContentResolver): List<StoredNumber> {
 fun realName(name: String, number: String): String? =
     name.trim().takeUnless { it.isEmpty() || (it.none(Char::isLetter) && phoneKey(it) == phoneKey(number)) }
 
-/**
- * Adds a contact whose name is the number itself, unless there is one already. No account is named,
- * so that it goes where the phone puts new contacts.
- */
+/** Adds a contact whose name is the number itself, unless there is one already. */
 fun saveContact(resolver: ContentResolver, number: String) {
     val sameNumber = "${Phone.NUMBER} = ?"
     val exists = resolver.query(Phone.CONTENT_URI, arrayOf(Phone._ID), sameNumber, arrayOf(number), null)
         ?.use { it.moveToFirst() }
-    if (exists == true) return
-
-    fun detail(type: String) = ContentProviderOperation.newInsert(Data.CONTENT_URI)
-        .withValueBackReference(Data.RAW_CONTACT_ID, 0)
-        .withValue(Data.MIMETYPE, type)
-    val steps = arrayListOf(
-        // Android refuses a contact without any value of its own.
-        ContentProviderOperation.newInsert(RawContacts.CONTENT_URI).withValue(RawContacts.STARRED, 0).build(),
-        // As a given name, because a full name would be cut up into first, middle and last.
-        detail(StructuredName.CONTENT_ITEM_TYPE).withValue(StructuredName.GIVEN_NAME, number).build(),
-        detail(Phone.CONTENT_ITEM_TYPE).withValue(Phone.NUMBER, number).withValue(Phone.TYPE, Phone.TYPE_MOBILE).build(),
-    )
-    resolver.applyBatch(ContactsContract.AUTHORITY, steps)
+    if (exists != true) addPerson(resolver, name = "", listOf(number))
 }
 
 /** Favorites first, then everybody else under a letter, with duplicates merged. */

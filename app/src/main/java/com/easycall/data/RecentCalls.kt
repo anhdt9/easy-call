@@ -70,6 +70,8 @@ data class RecentCall(
     /** Null when there is nothing to say about it, as for a caller who is in the contacts by name. */
     val saving: Saving?,
     val portrait: Portrait,
+    /** Whether it has a number that is not in the contacts. */
+    val isStranger: Boolean,
 )
 
 data class CallDay(val label: String, val calls: List<RecentCall>)
@@ -157,7 +159,8 @@ fun isBlockedByOthers(reason: Int, screenedBy: String?, appId: String): Boolean 
 
 /**
  * The newest [rows] rows, split into days, with names looked up in the current contacts. Calls with
- * the same number right after each other share a row, so that one person cannot fill the list.
+ * the same number right after each other share a row, so that one person cannot fill the list, unless [each]
+ * call shall have its own.
  */
 fun groupByDay(
     calls: List<LoggedCall>,
@@ -167,9 +170,10 @@ fun groupByDay(
     format: (String) -> String,
     zone: ZoneId = ZoneId.systemDefault(),
     today: LocalDate = LocalDate.now(zone),
+    each: Boolean = false,
 ): List<CallDay> {
     val byDay = LinkedHashMap<LocalDate, MutableList<RecentCall>>()
-    for (run in inRuns(calls, zone).take(rows)) {
+    for (run in (if (each) calls.map(::listOf) else inRuns(calls, zone)).take(rows)) {
         val call = run.first()
         val at = call.startedAt(zone)
         val sim = sims.find { it.line == call.line }
@@ -195,6 +199,7 @@ fun groupByDay(
                 else -> Saving.Done.takeIf { person.name == null }
             },
             portrait = person?.portrait ?: name?.let(::portraitOf) ?: Portrait(),
+            isStranger = call.number != null && person == null,
         )
     }
     return byDay.map { (day, list) -> CallDay(dayLabel(day, today), list) }

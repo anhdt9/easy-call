@@ -37,6 +37,8 @@ fun ContactsCard(
     behind: () -> Int,
     modifier: Modifier,
     onAllow: () -> Unit,
+    onSearch: () -> Unit,
+    onAdd: () -> Unit,
     onCall: (ContactItem.Person) -> Unit,
 ) {
     val items = contacts.value.orEmpty()
@@ -54,7 +56,11 @@ fun ContactsCard(
             item(key = "often") { OftenCard(often, onCall) }
         }
         stickyHeader(key = "title") {
-            Title("Danh bạ", detail = if (contacts is Part.Ready) "${items.count { it is ContactItem.Person }} số" else null)
+            val glyphs = LocalGlyphs.current
+            Title("Danh bạ") {
+                RoundButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
+                RoundButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
+            }
         }
         if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
         items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
@@ -78,18 +84,20 @@ fun NoContacts(contacts: Part<List<ContactItem>>, onAllow: () -> Unit) = when (c
 }
 
 @Composable
-private fun Title(text: String, detail: String? = null) {
+private fun Title(text: String, buttons: (@Composable () -> Unit)? = null) {
     Row(
         Modifier
             .fillMaxWidth()
             .background(Colors.Background)
             .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,
             .semantics(mergeDescendants = true) { heading() } // and those from being read out.
-            .padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin + 8.dp, top = 12.dp, bottom = 6.dp),
+            .padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin - 4.dp)
+            // The buttons bring their own space.
+            .padding(top = if (buttons == null) 12.dp else 4.dp, bottom = if (buttons == null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(text, Modifier.weight(1f), style = Texts.Section)
-        if (detail != null) BasicText(detail, style = Texts.Detail)
+        buttons?.invoke()
     }
 }
 

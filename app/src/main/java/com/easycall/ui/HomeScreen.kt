@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.easycall.HomeData
 import com.easycall.Part
+import com.easycall.data.ContactItem.Person
 import com.easycall.phoneCaller
 import com.easycall.value
 import kotlin.math.max
@@ -57,13 +58,16 @@ interface HomeActions {
     fun allowBlocking()
     fun openBlockedNumbers()
     fun addWidget()
-    fun setStaysReady(on: Boolean)
 
     /** Puts a number into the contacts at once. */
     fun save(number: String)
 
-    /** Opens the phone's own page for that. */
-    fun addContact(number: String)
+    /** Does [then] if the app may write into the contacts, and otherwise [openPhonePage]. */
+    fun whenMayWrite(person: Person?, number: String, then: () -> Unit)
+
+    /** The phone's own page for changing [person], or for somebody new with that [number]. */
+    fun openPhonePage(person: Person?, number: String)
+    fun whenMayRemoveCalls(then: () -> Unit)
 }
 
 /**
@@ -93,6 +97,7 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
     }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var keypadOpen by rememberSaveable { mutableStateOf(false) }
+    val pages = rememberPages(data, actions)
     val sims by data.sims.collectAsState()
     val shownCount by data.settings.shownCount.collectAsState()
 
@@ -114,6 +119,7 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
         if (leftAt?.let { SystemClock.elapsedRealtime() - it in 0..AWAY_MS } == false) {
             settingsOpen = false
             keypadOpen = false
+            pages.closeLists()
             scope.launch {
                 callScroll.scrollTo(0)
                 contactList.scrollToItem(0)
@@ -129,7 +135,7 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
         Column(Modifier.systemBarsPadding()) {
             // Touching the calls anywhere but on a button brings those back that are covered.
             val touchable = Modifier.pointerInput(glide) { detectTapGestures { glide.toStart() } }
-            RecentCallsHeader(touchable, onSettings = { settingsOpen = true })
+            RecentCallsHeader(touchable, onHistory = { pages.history = true }, onSettings = { settingsOpen = true })
             if (!mayCall) {
                 Notice("Mỗi lần gọi phải bấm thêm một lần nữa.", "Cho phép gọi ngay", actions::allowCalling)
                 Spacer(Modifier.height(8.dp))
@@ -154,6 +160,8 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
                         often, contacts, contactList, behind = { split.normal - split.least },
                         Modifier.nestedScroll(scrolledDown).nestedScroll(glide),
                         onAllow = actions::allowContacts,
+                        onSearch = { pages.search = true },
+                        onAdd = { pages.add() },
                     ) { caller.call(it.number, account = null) }
                 },
             )
@@ -169,9 +177,10 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
                 caller.call(number, sim?.account)
                 keypadOpen = false
             },
-            actions::addContact, onClose = { keypadOpen = false },
+            onAddContact = { pages.add(number = it) }, onClose = { keypadOpen = false },
         )
         SettingsPage(settingsOpen, data.settings, blocker, actions, onClose = { settingsOpen = false })
+        HomePages(pages, data, contacts, actions)
     }
 }
 
@@ -223,12 +232,13 @@ private class Glide(
 }
 
 @Composable
-private fun RecentCallsHeader(modifier: Modifier, onSettings: () -> Unit) {
+private fun RecentCallsHeader(modifier: Modifier, onHistory: () -> Unit, onSettings: () -> Unit) {
     Row(
         modifier.fillMaxWidth().padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin - 4.dp, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         PageTitle("Cuộc gọi gần đây", Modifier.weight(1f))
+        RoundButton("Tất cả cuộc gọi", LocalGlyphs.current.clock, onClick = onHistory)
         RoundButton("Cài đặt", LocalGlyphs.current.settings, onClick = onSettings)
     }
 }

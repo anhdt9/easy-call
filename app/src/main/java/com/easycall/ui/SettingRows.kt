@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -59,10 +61,40 @@ import androidx.compose.ui.unit.dp
 /** From the edge of a card to the words or the picture in it. */
 val SETTING_START = 18.dp
 
-/** A page that slides in over the screen below it. */
+/** A page that can be scrolled, with [bottom] always in sight below. */
 @Composable
-fun Page(visible: Boolean, title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun Page(
+    visible: Boolean,
+    title: String,
+    onClose: () -> Unit,
+    bottom: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) = PageFrame(visible, title, onClose) {
+    val scroll = rememberScrollState()
+    Column(
+        Modifier
+            .weight(1f)
+            .fadeEdges({ scroll.value }, { scroll.maxValue - scroll.value })
+            .verticalScroll(scroll)
+            .padding(bottom = 28.dp),
+        content = content,
+    )
+    bottom()
+}
+
+/** What slides in over the screen below it. [end] is on the right of the title. */
+@Composable
+fun PageFrame(
+    visible: Boolean,
+    title: String,
+    onClose: () -> Unit,
+    end: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
     BackHandler(enabled = visible, onBack = onClose)
+    val focus = LocalFocusManager.current
+    // Otherwise the keyboard would go on writing into a field of the page below.
+    LaunchedEffect(visible) { focus.clearFocus() }
     AnimatedVisibility(
         visible,
         enter = fadeIn() + slideInHorizontally { it / 4 },
@@ -77,15 +109,8 @@ fun Page(visible: Boolean, title: String, onClose: () -> Unit, content: @Composa
                 .systemBarsPadding()
                 .imePadding()
         ) {
-            PageHeader(title, onClose)
-            val scroll = rememberScrollState()
-            Column(
-                Modifier
-                    .fadeEdges({ scroll.value }, { scroll.maxValue - scroll.value })
-                    .verticalScroll(scroll)
-                    .padding(bottom = 28.dp),
-                content = content,
-            )
+            PageHeader(title, onClose, end)
+            content()
         }
     }
 }

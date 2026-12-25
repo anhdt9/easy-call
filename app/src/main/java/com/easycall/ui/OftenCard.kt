@@ -52,11 +52,11 @@ private val Letters = 16.5.sp
 /** Leaves room for a name on two lines. */
 private fun Density.tileHeight(): Dp = 70.dp + Letters.toDp() * (LINE * 2)
 
-/** What they take with the title above, and with the button for the keypad below, so that this covers nobody. */
+/** What they take with the title above, and below with that of the contacts and the button for the keypad, so that this covers nothing. */
 fun Density.roomForOften(people: Int): Dp {
     val title = 18.dp + Texts.Section.lineHeight.toDp()
     val rows = (people + IN_A_ROW - 1) / IN_A_ROW
-    return title + (tileHeight() + Gap) * rows + 78.dp
+    return title + (tileHeight() + Gap) * rows + 60.dp + 78.dp
 }
 
 /** The people this phone talks with most, each on a tile. All of it is one button that calls. */

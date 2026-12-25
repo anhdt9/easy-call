@@ -37,6 +37,7 @@ import com.easycall.R
 import com.easycall.data.Face
 import com.easycall.data.Photo
 import com.easycall.data.Portrait
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
@@ -174,6 +175,14 @@ fun ContentResolver.readPhoto(uri: String, width: Int, height: Int, prepare: (Im
 } catch (_: SecurityException) {
     null // The contacts may not be read any more.
 }
+
+/** A picture as it goes into the contacts: square, and no larger than Android keeps it. Null when it is unreadable. */
+fun ContentResolver.readJpeg(uri: Uri): ByteArray? =
+    readPhoto(uri.toString(), CONTACT_PHOTO, CONTACT_PHOTO) { it.allocator = ImageDecoder.ALLOCATOR_SOFTWARE }?.let { bitmap ->
+        ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+    }
+
+private const val CONTACT_PHOTO = 720
 
 val LocalPictures = staticCompositionLocalOf<Pictures> { error("No pictures") }
 

@@ -4,6 +4,7 @@ import android.Manifest.permission.CALL_PHONE
 import android.Manifest.permission.READ_CALL_LOG
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
+import android.Manifest.permission.WRITE_CALL_LOG
 import android.Manifest.permission.WRITE_CONTACTS
 import android.annotation.SuppressLint
 import android.app.UiModeManager
@@ -34,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.easycall.data.ContactItem.Person
 import com.easycall.data.Theme
 import com.easycall.ui.Blocker
 import com.easycall.ui.HomeActions
@@ -68,12 +70,21 @@ class MainActivity : LookActivity(), HomeActions {
         if (!roles.isRoleHeld(ROLE_CALL_SCREENING) && wasInstant()) open(Intent(ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
     }
 
-    private var numberToSave: String? = null
+    /** What waits for an answer of the phone. */
+    private var afterAnswer: (() -> Unit)? = null
 
-    private val savingQuestion = registerForActivityResult(RequestMultiplePermissions()) { answers ->
-        val number = numberToSave ?: return@registerForActivityResult
-        numberToSave = null
-        if (answers.values.all { it }) save(number) else addContact(number)
+    private val writingQuestion = registerForActivityResult(RequestMultiplePermissions()) {
+        val next = afterAnswer
+        afterAnswer = null
+        next?.invoke()
+    }
+
+    /** Mostly without any question: Android says yes by itself, because the app may already read the same thing. */
+    private fun whenMay(permission: String, otherwise: () -> Unit, then: () -> Unit) {
+        if (may(permission)) return then()
+        if (afterAnswer != null) return // The second tap of two. Android would answer it with a no.
+        afterAnswer = { if (may(permission)) then() else otherwise() }
+        writingQuestion.launch(arrayOf(permission))
     }
 
     /** An instant "no" means Android has stopped asking; only its settings page is left. */
@@ -134,9 +145,8 @@ class MainActivity : LookActivity(), HomeActions {
     @SuppressLint("BatteryLife")
     private fun askTheRest() {
         val runsFreely = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-        val wantsToRun = settings.staysReady.value && hasSomethingToShow()
         val wantsToBlock = settings.blockRules.value.isNotEmpty() && may(READ_CONTACTS) && may(READ_CALL_LOG)
-        if (wantsToRun && !runsFreely && settings.isFirstTime("asked_to_run_always")) {
+        if (hasSomethingToShow() && !runsFreely && settings.isFirstTime("asked_to_run_always")) {
             // Without a yes, Android may stop the background service to save power.
             open(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri()))
         } else if (wantsToBlock && blocker == Blocker.NotChosen && settings.isFirstTime("asked_to_block")) {
@@ -170,26 +180,26 @@ class MainActivity : LookActivity(), HomeActions {
 
     override fun addWidget() = startActivity(Intent(this, PickPersonActivity::class.java))
 
-    override fun setStaysReady(on: Boolean) {
-        settings.setStaysReady(on)
-        if (on) ReadyService.start(this) else ReadyService.stop(this)
-    }
-
     /** Puts a blocked number into the contacts, which lets it ring from now on. */
-    override fun save(number: String) {
-        if (!may(WRITE_CONTACTS)) {
-            // Android says yes by itself, because the app may read the contacts.
-            if (numberToSave != null) return // The second tap of two. Android would answer it with a no.
-            numberToSave = number
-            savingQuestion.launch(arrayOf(WRITE_CONTACTS))
-            return
-        }
-        lifecycleScope.launch { if (!homeData.save(number)) addContact(number) }
+    override fun save(number: String) = whenMayWrite(null, number) {
+        lifecycleScope.launch { if (!homeData.save(number)) openPhonePage(null, number) }
     }
 
-    /** The phone's own page for a new contact, with the number filled in. */
-    override fun addContact(number: String) =
-        open(Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI).putExtra(Insert.PHONE, number))
+    override fun whenMayWrite(person: Person?, number: String, then: () -> Unit) =
+        whenMay(WRITE_CONTACTS, otherwise = { openPhonePage(person, number) }, then)
+
+    override fun whenMayRemoveCalls(then: () -> Unit) = whenMay(WRITE_CALL_LOG, otherwise = ::openAppSettings, then)
+
+    override fun openPhonePage(person: Person?, number: String) = open(
+        if (person?.contact == null) {
+            Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI).putExtra(Insert.PHONE, number)
+        } else {
+            // Asked for by its id: some phones do not know what to do with the other form of the address.
+            val key = Uri.withAppendedPath(Contacts.CONTENT_LOOKUP_URI, person.contact)
+            val contact = runCatching { Contacts.lookupContact(contentResolver, key) }.getOrNull()
+            Intent(Intent.ACTION_EDIT).setDataAndType(contact, Contacts.CONTENT_ITEM_TYPE)
+        }
+    )
 
     private fun openAppSettings() = open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()))
 

@@ -47,7 +47,7 @@ fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions
         BlockingSummary(settings, blocker) { blockingOpen = true }
         LettersSetting(settings)
         ThemeSetting(settings)
-        OtherSettings(settings, actions)
+        OtherSettings(actions)
     }
     BlockingPage(visible && blockingOpen, settings, blocker, actions, onClose = { blockingOpen = false })
 }
@@ -116,7 +116,7 @@ private fun ThemeSetting(settings: Settings) {
 
 /** Several names side by side, of which one is chosen. */
 @Composable
-private fun Choices(content: @Composable RowScope.() -> Unit) = Row(
+fun Choices(content: @Composable RowScope.() -> Unit) = Row(
     Modifier
         .padding(horizontal = Sizes.Margin)
         .fillMaxWidth()
@@ -128,7 +128,7 @@ private fun Choices(content: @Composable RowScope.() -> Unit) = Row(
 )
 
 @Composable
-private fun RowScope.Choice(
+fun RowScope.Choice(
     name: String,
     icon: ImageBitmap?,
     chosen: Boolean,
@@ -157,19 +157,13 @@ private fun RowScope.Choice(
 }
 
 @Composable
-private fun OtherSettings(settings: Settings, actions: HomeActions) {
+private fun OtherSettings(actions: HomeActions) {
     val glyphs = LocalGlyphs.current
-    val staysReady by settings.staysReady.collectAsState()
     GroupHeading("Khác")
     Card {
         LinkRow(
             glyphs.picture, "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
             hasLine = false, onClick = actions::addWidget,
-        )
-        SwitchRow(
-            glyphs.bolt, "Luôn sẵn sàng", staysReady,
-            if (staysReady) "Mở lên là có ngay" else "Mở lên sẽ chậm hơn, vẫn chặn cuộc gọi",
-            onChange = actions::setStaysReady,
         )
     }
 }

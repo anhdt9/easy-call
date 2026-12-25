@@ -57,7 +57,7 @@ fun PermissionScreen(onAllow: () -> Unit) {
             }
             BasicText("Điện thoại sẽ hỏi 3 lần. Mỗi lần hãy bấm “Cho phép”.", style = Texts.Body)
         }
-        WideButton("Tiếp tục", onAllow)
+        WideButton("Tiếp tục", onClick = onAllow)
         Spacer(Modifier.height(18.dp))
     }
 }

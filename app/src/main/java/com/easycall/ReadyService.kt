@@ -23,7 +23,6 @@ import android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER
 import android.telephony.TelephonyManager.EXTRA_STATE
 import android.util.Log
 import com.easycall.data.HelpCalls
-import com.easycall.data.staysReady
 
 /**
  * Does nothing but exist. A foreground service is the highest priority Android gives an app that is
@@ -34,8 +33,7 @@ import com.easycall.data.staysReady
  * - a restart of the phone, an update of the app, any phone call: [StartReceiver];
  * - "Stop" in Android's list of active apps, or a maker's cleaner: the alarms, which outlive the app.
  *
- * "Force stop" is final: Android then keeps the app off until somebody opens it. And so is the switch for it
- * in the app's own settings, see [staysReady].
+ * "Force stop" is final: Android then keeps the app off until somebody opens it.
  */
 class ReadyService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -72,7 +70,7 @@ class ReadyService : Service() {
             stopSelf() // The alarm set in onCreate has more say.
             return START_NOT_STICKY
         }
-        if (!isWanted()) {
+        if (!hasSomethingToShow()) {
             stop(this)
             return START_NOT_STICKY
         }
@@ -107,7 +105,7 @@ class ReadyService : Service() {
         fun start(context: Context) {
             // Asks Android, because it can take the priority away from a service that keeps running.
             val hasPriority = (instance?.foregroundServiceType ?: 0) != 0
-            if (hasPriority || !context.isWanted()) return
+            if (hasPriority || !context.hasSomethingToShow()) return
             try {
                 context.startForegroundService(Intent(context, ReadyService::class.java))
             } catch (refused: IllegalStateException) {
@@ -116,12 +114,10 @@ class ReadyService : Service() {
             }
         }
 
-        fun stop(context: Context) {
+        private fun stop(context: Context) {
             context.stopService(Intent(context, ReadyService::class.java))
             for (id in 1..2) context.alarms.cancel(context.wakeUpCall(id))
         }
-
-        private fun Context.isWanted() = staysReady && hasSomethingToShow()
     }
 }
 

@@ -1,28 +1,21 @@
 package com.easycall.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -35,13 +28,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -180,7 +169,7 @@ private fun NotBlockingYet(blocker: Blocker, onAllow: () -> Unit) {
     ) {
         BasicText(title, style = Texts.Name.copy(color = Colors.Alert))
         BasicText(detail, style = Texts.Detail)
-        if (button != null) WideButton(button, onAllow)
+        if (button != null) WideButton(button, onClick = onAllow)
     }
 }
 
@@ -219,31 +208,13 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
                 for (start in starts) key(start) { StartChip(start) { onChange(starts - start) } }
             }
         }
-        BasicTextField(
-            input,
-            Modifier.fillMaxWidth().semantics { contentDescription = "Các số đầu cần chặn" },
-            inputTransformation = DigitsOnly,
-            textStyle = Texts.Setting,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+        Field(
+            input, "Các số đầu cần chặn", "Thêm đầu số, ví dụ 024",
+            color = Colors.Inset,
+            keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
+            filter = DigitsOnly,
             onKeyboardAction = { add() },
-            lineLimits = TextFieldLineLimits.SingleLine,
-            cursorBrush = SolidColor(Colors.Text),
-            decorator = { field ->
-                Row(
-                    Modifier
-                        .heightIn(min = 54.dp)
-                        .background(Colors.Inset, RoundedCornerShape(18.dp))
-                        .padding(start = 16.dp, end = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) {
-                        if (typed.isEmpty()) BasicText("Thêm đầu số, ví dụ 024", style = Texts.Setting.copy(color = Colors.Hint))
-                        field()
-                    }
-                    if (typed.isNotEmpty()) SmallButton("Thêm", ::add)
-                }
-            },
-        )
+        ) { if (typed.isNotEmpty()) SmallButton("Thêm", onClick = ::add) }
         if (coverage != null) {
             val text = if (alreadyIn(starts, typed)) "Đã chặn rồi, không cần thêm" else "Sẽ chặn: ${coverage.replaceFirstChar(Char::lowercase)}"
             BasicText(text, Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Texts.Detail)
@@ -268,22 +239,6 @@ private fun StartChip(start: String, onRemove: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(start, style = Texts.Setting)
-        Spacer(
-            Modifier
-                .size(48.dp)
-                .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onRemove)
-                .semantics { contentDescription = "Bỏ $start" }
-                .drawBehind { drawIcon(cross, Colors.Dim) }
-        )
+        IconButton("Bỏ $start", cross, onClick = onRemove)
     }
 }
-
-@Composable
-private fun SmallButton(text: String, onClick: () -> Unit) = Box(
-    Modifier
-        .heightIn(min = 46.dp)
-        .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-        .blend(Colors.Accent, corner = 15.dp)
-        .padding(horizontal = 18.dp),
-    Alignment.Center,
-) { BasicText(text, style = Texts.Button.copy(fontSize = Texts.Setting.fontSize)) }
