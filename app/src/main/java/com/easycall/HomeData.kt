@@ -16,7 +16,9 @@ import com.easycall.data.BlockRule
 import com.easycall.data.CallDay
 import com.easycall.data.Caller
 import com.easycall.data.ContactItem
+import com.easycall.data.ContactItem.Person
 import com.easycall.data.HelpCalls
+import com.easycall.data.OftenCalled
 import com.easycall.data.Sim
 import com.easycall.data.StrangerCalls
 import com.easycall.data.buildContactBook
@@ -26,6 +28,7 @@ import com.easycall.data.mayBeInContacts
 import com.easycall.data.readCallLog
 import com.easycall.data.readContacts
 import com.easycall.data.readSims
+import com.easycall.data.readTalks
 import com.easycall.data.ruleAgainst
 import com.easycall.data.saveContact
 import com.easycall.data.wasCalledLately
@@ -37,9 +40,11 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.drop
@@ -69,6 +74,7 @@ class HomeData(app: EasyCallApp) {
     val caller = Caller(app)
     private val helpCalls = HelpCalls(app)
     private val strangerCalls = StrangerCalls(app)
+    private val oftenCalled = OftenCalled(app)
     private val saving = Mutex()
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
@@ -95,17 +101,34 @@ class HomeData(app: EasyCallApp) {
             groupByDay(calls, count, sims, book, ::displayNumber)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    /** The people this phone talks with most. Null until loaded, which takes longer only the very first time. */
+    val often: StateFlow<List<Person>?> =
+        combine(oftenCalled.order.filterNotNull(), book.filterNotNull(), oftenCalled::inPlaces)
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    /** Whether the lists are on the screen. */
+    val isSeen = MutableStateFlow(false)
+
     val photos = FamilyPhotos(app)
     private val photoChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
         scope.launch {
             recents.first { it != null }
+            often.first { it != null }
             Log.i("EasyCall", "Lists ready ${SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()} ms after process start")
         }
         scope.launch(Dispatchers.IO) {
-            combine(contacts.filterNotNull(), photoChanges.onStart { emit(Unit) }) { contacts, _ -> contacts }
-                .collect(photos::draw)
+            combine(book.filterNotNull(), photoChanges.onStart { emit(Unit) }) { book, _ -> book }.collect(photos::draw)
+        }
+        scope.launch {
+            if (oftenCalled.isCounted) delay(5_000) // Not urgent then. Opening the app comes first.
+            keepCurrent(CallLog.Calls.CONTENT_URI, merge(book, app.clockChanges(), isSeen)) {
+                val contacts = book.value
+                // Nobody gets another place while the user looks: the finger may already be on its way there.
+                val mayChange = !isSeen.value || !oftenCalled.isCounted
+                if (contacts != null && mayChange) oftenCalled.update(readTalks(resolver), contacts)
+            }.collect()
         }
     }
 

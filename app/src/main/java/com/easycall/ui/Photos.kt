@@ -17,24 +17,23 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import java.io.IOException
 import kotlin.math.max
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Contact photos, scaled and cut to a circle off the main thread, ready to draw like an icon. */
-class Photos(private val resolver: ContentResolver, private val size: Int) {
-    private val cache = LruCache<String, ImageBitmap>(200)
+class Photos(private val resolver: ContentResolver) {
+    private val cache = LruCache<Pair<String, Int>, ImageBitmap>(200)
     private val worker = Dispatchers.IO.limitedParallelism(2)
 
-    fun cached(uri: String): ImageBitmap? = cache[uri]
+    fun cached(uri: String, size: Int): ImageBitmap? = cache[uri to size]
 
-    suspend fun load(uri: String): ImageBitmap? = withContext(worker) {
-        cache[uri] ?: decode(uri)?.also { cache.put(uri, it) }
+    suspend fun load(uri: String, size: Int): ImageBitmap? = withContext(worker) {
+        cached(uri, size) ?: decode(uri, size)?.also { cache.put(uri to size, it) }
     }
 
-    private fun decode(uri: String): ImageBitmap? = resolver.readPhoto(uri, size) { decoder ->
+    private fun decode(uri: String, size: Int): ImageBitmap? = resolver.readPhoto(uri, size) { decoder ->
         decoder.setPostProcessor { canvas ->
             val outside = Path().apply {
                 fillType = Path.FillType.INVERSE_EVEN_ODD
@@ -71,6 +70,5 @@ val LocalPhotos = staticCompositionLocalOf<Photos> { error("No photos") }
 @Composable
 fun rememberPhotos(): Photos {
     val resolver = LocalContext.current.contentResolver
-    val size = with(LocalDensity.current) { Glyphs.AvatarSize.roundToPx() }
-    return remember(resolver, size) { Photos(resolver, size) }
+    return remember(resolver) { Photos(resolver) }
 }

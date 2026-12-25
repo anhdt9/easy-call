@@ -1,9 +1,10 @@
 package com.easycall
 
 import com.easycall.data.CallKind
-import com.easycall.data.ContactBook
 import com.easycall.data.LoggedCall
 import com.easycall.data.Saving
+import com.easycall.data.StoredNumber
+import com.easycall.data.buildContactBook
 import com.easycall.data.callDetail
 import com.easycall.data.dayLabel
 import com.easycall.data.duration
@@ -31,7 +32,10 @@ class RecentCallsTest {
 
     /** [contacts]: number to name, null for a contact that has none. */
     private fun group(vararg calls: LoggedCall, contacts: Map<String, String?> = emptyMap(), rows: Int = 99) =
-        groupByDay(calls.toList(), rows, emptyList(), ContactBook(emptyList(), contacts), { "<$it>" }, zone, today)
+        groupByDay(calls.toList(), rows, emptyList(), book(contacts), { "<$it>" }, zone, today)
+
+    private fun book(contacts: Map<String, String?>) =
+        buildContactBook(contacts.map { (number, name) -> StoredNumber(number.toLong(), name, number) }) { it }
 
     @Test
     fun `calls are split by local day, newest first`() {

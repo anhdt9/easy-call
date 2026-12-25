@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +83,10 @@ class TextStyles(colors: Palette) {
     val Title = base.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold)
     val Heading = base.copy(color = colors.Dim, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
     val Name = base.copy(fontSize = 21.sp, lineHeight = 26.sp)
+    val TileName = base.copy(
+        fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
     val Detail = base.copy(color = colors.Dim, fontSize = 16.sp, lineHeight = 21.sp)
     val DetailAlert = Detail.copy(color = colors.Alert, fontWeight = FontWeight.SemiBold)
     val Badge = onColor.copy(fontSize = 14.sp, fontWeight = FontWeight.Bold)

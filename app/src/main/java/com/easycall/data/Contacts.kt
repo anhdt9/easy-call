@@ -43,16 +43,46 @@ sealed interface ContactItem {
         val place: Place,
     ) : ContactItem {
         override val key get() = id
+
+        /** Null when the contact has none. */
+        val name get() = title.takeIf { subtitle != null }
     }
 }
 
 /** Where a row sits in its rounded group. */
 enum class Place { Only, First, Middle, Last }
 
-/** [names] holds every number; the name is null when the contact has none. */
-class ContactBook(val items: List<ContactItem>, private val names: Map<String, String?>) {
-    fun nameOf(number: String): String? = names[phoneKey(number)]
-    operator fun contains(number: String): Boolean = phoneKey(number) in names
+/** Everybody in the contacts: the lines of the card, and who has which number. */
+data class ContactBook(val items: List<ContactItem>) {
+    private val people = items.filterIsInstance<ContactItem.Person>()
+    private val byNumber = HashMap<String, ContactItem.Person>(people.size * 2).apply {
+        for (person in people) putIfAbsent(phoneKey(person.number), person)
+    }
+
+    fun personWith(number: String): ContactItem.Person? = byNumber[phoneKey(number)]
+    fun nameOf(number: String): String? = personWith(number)?.name
+    operator fun contains(number: String): Boolean = personWith(number) != null
+
+    /** The person counts, so somebody with a new number is found by the name. */
+    fun find(kept: Kept): ContactItem.Person? {
+        val sameName = people.filter { it.title == kept.name }
+        return sameName.find { phoneKey(it.number) == phoneKey(kept.number) } ?: sameName.firstOrNull() ?: personWith(kept.number)
+    }
+}
+
+/** What the app keeps of a person, to find them in the contacts again. */
+data class Kept(val name: String, val number: String) {
+    constructor(person: ContactItem.Person) : this(person.title, person.number)
+
+    /** For somebody who is not in the contacts any more, or not yet after the phone was switched on. */
+    fun asPerson(): ContactItem.Person =
+        StoredNumber(id = 0, realName(name, number), number).toPerson(Place.Only, ::displayNumber)
+
+    override fun toString() = "$number\n$name"
+
+    companion object {
+        fun from(text: String): Kept = text.split('\n', limit = 2).let { (number, name) -> Kept(name, number) }
+    }
 }
 
 fun readContacts(resolver: ContentResolver): List<StoredNumber> {
@@ -141,10 +171,7 @@ fun buildContactBook(stored: List<StoredNumber>, format: (String) -> String): Co
     for ((section, group) in others.groupBy { it.section }) {
         addGroup(ContactItem.Heading(section), group)
     }
-
-    val names = HashMap<String, String?>(sorted.size * 2)
-    for ((entry) in favorites + others) names.putIfAbsent(phoneKey(entry.number), entry.name)
-    return ContactBook(items, names)
+    return ContactBook(items)
 }
 
 private data class Sortable(

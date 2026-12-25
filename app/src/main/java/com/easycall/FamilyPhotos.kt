@@ -25,12 +25,14 @@ import android.widget.RemoteViews
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.withTranslation
-import com.easycall.data.ContactItem
+import com.easycall.data.ContactBook
 import com.easycall.data.ContactItem.Person
-import com.easycall.data.initialsOf
-import com.easycall.data.phoneKey
+import com.easycall.data.Kept
+import com.easycall.ui.LINE
 import com.easycall.ui.avatarColors
+import com.easycall.ui.fitName
 import com.easycall.ui.readPhoto
+import com.easycall.ui.widthsIn
 import androidx.compose.ui.graphics.Color as ComposeColor
 
 /** Draws every [FamilyWidget] and remembers whom each of them is for. */
@@ -53,14 +55,14 @@ class FamilyPhotos(private val context: Context) {
     private data class Shown(
         val name: String,
         val number: String,
-        val initials: String? = initialsOf(name),
-        val colorSeed: Int = name.hashCode(),
-        val photoUri: String? = null,
+        val initials: String?,
+        val colorSeed: Int,
+        val photoUri: String?,
     )
 
     fun put(person: Person, widget: Int) {
         waiting = null
-        prefs.edit().putString(widget.toString(), "${person.number}\n${person.title}").apply()
+        prefs.edit().putString(widget.toString(), Kept(person).toString()).apply()
     }
 
     /** For the widget that the home screen is about to make. */
@@ -71,7 +73,7 @@ class FamilyPhotos(private val context: Context) {
     fun forget(widgets: IntArray) = prefs.edit().apply { for (widget in widgets) remove(widget.toString()) }.apply()
 
     /** Brings all of them up to date. [contacts] is null while the app may not read them. */
-    fun draw(contacts: List<ContactItem>?) {
+    fun draw(contacts: ContactBook?) {
         for (widget in widgets) {
             try {
                 draw(widget, contacts)
@@ -81,7 +83,7 @@ class FamilyPhotos(private val context: Context) {
         }
     }
 
-    private fun draw(widget: Int, contacts: List<ContactItem>?) {
+    private fun draw(widget: Int, contacts: ContactBook?) {
         val options = manager!!.getAppWidgetOptions(widget)
         val tile = Tile(
             contacts?.let { personOf(widget, it) },
@@ -117,18 +119,18 @@ class FamilyPhotos(private val context: Context) {
     }
 
     /** As the contacts have it now, which may be a new name, number or photo. */
-    private fun personOf(widget: Int, contacts: List<ContactItem>): Shown? {
+    private fun personOf(widget: Int, contacts: ContactBook): Shown? {
         waiting?.let { if (widget !in it.widgetsBefore) put(it.person, widget) }
-        val (number, name) = prefs.getString(widget.toString(), null)?.split('\n', limit = 2) ?: return null
-        val person = findPerson(contacts, name, number) ?: return Shown(name, number) // No contact any more.
-        if (person.title != name || person.number != number) put(person, widget)
+        val kept = prefs.getString(widget.toString(), null)?.let(Kept::from) ?: return null
+        val person = contacts.find(kept) ?: kept.asPerson()
+        if (Kept(person) != kept) put(person, widget)
         return Shown(person.title, person.number, person.initials, person.colorSeed, person.photoUri)
     }
 
     /** Like the icon of an app: a round photo with the [name] below, as large as the widget allows. */
     private fun picture(tile: Tile, name: String): Bitmap {
         val dp = context.resources.displayMetrics.density
-        val label = labelFor(name, tile.width, tile.height) { bold.measureText(it) }
+        val label = labelFor(name, tile.width, tile.height, widthsIn(Typeface.DEFAULT_BOLD))
         val icon = label.iconSize(tile.width, tile.height)
         val picture = Bitmap.createBitmap((tile.width * dp).toInt(), (tile.height * dp).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(picture)
@@ -136,8 +138,8 @@ class FamilyPhotos(private val context: Context) {
         canvas.translate(0f, label.iconTop(icon, tile.height) * dp)
         canvas.withTranslation((tile.width - icon) / 2 * dp) { drawIcon(tile.person, (icon * dp).toInt()) }
 
-        val letters = Paint(bold).apply {
-            flags = Paint.ANTI_ALIAS_FLAG
+        val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = Typeface.DEFAULT_BOLD
             color = Color.WHITE
             textAlign = Paint.Align.CENTER
             textSize = label.size * dp
@@ -189,23 +191,6 @@ class FamilyPhotos(private val context: Context) {
         setBounds(from, from, to, to)
         draw(this@drawIcon)
     }
-
-    private companion object {
-        val bold = Paint().apply {
-            typeface = Typeface.DEFAULT_BOLD
-            textSize = 1f
-            isLinearText = true // Or widths would be rounded to whole pixels.
-        }
-    }
-}
-
-/** Who had this [name] and [number] when picked. The person counts, so a new number is found by the name. */
-fun findPerson(contacts: List<ContactItem>, name: String, number: String): Person? {
-    val people = contacts.filterIsInstance<Person>()
-    val key = phoneKey(number)
-    return people.find { it.title == name && phoneKey(it.number) == key }
-        ?: people.find { it.title == name }
-        ?: people.find { phoneKey(it.number) == key }
 }
 
 /** A name below an icon, on one or two [lines] in letters of [size]; [largest] is the most that others get. */
@@ -221,35 +206,14 @@ class Label(val lines: List<String>, val size: Float, private val largest: Float
         ((height - icon - LINE * largest - 2) / 2).coerceIn(0f, height - icon - this.height)
 }
 
-/** The height of a line, for letters of size 1. */
-private const val LINE = 1.18f
-private const val SMALLEST_LABEL = 12f
-
 /**
- * Writes [name] below the icon of a widget: on one line, or on two if the letters can be larger then without
- * making the icon smaller. Only for what is too long otherwise the icon has to give way. [widthOf] tells how
- * wide a text is in letters of size 1.
+ * Writes [name] below the icon of a widget. The letters may be as large as they can be without making the
+ * icon smaller; only for what is too long otherwise the icon has to give way. [widthOf] is as for [fitName].
  */
 fun labelFor(name: String, width: Int, height: Int, widthOf: (String) -> Float): Label {
     val largest = (height * 0.15f).coerceIn(15f, 30f)
-    val textWidth = width - 4
-    fun label(lines: List<String>, room: Float): Label {
-        val size = minOf(room, largest, textWidth / lines.maxOf(widthOf))
-        return Label(lines, size.coerceAtLeast(SMALLEST_LABEL), largest)
-    }
-    val oneLine = label(listOf(name), room = largest)
-    val words = name.split(' ')
-    val halves = (1 until words.size).map { listOf(words.take(it), words.drop(it)).map { half -> half.joinToString(" ") } }
-    val shortest = halves.minOfOrNull { half -> half.maxOf(widthOf) } ?: return oneLine
-    val longest = textWidth / SMALLEST_LABEL
-    val best = if (shortest <= longest) {
-        // Rather "Con gái / Lan" than "Con / gái Lan", which is hardly any shorter.
-        halves.last { half -> half.maxOf(widthOf) <= minOf(shortest * 1.1f, longest) }
-    } else {
-        halves.lastOrNull { (start, _) -> widthOf(start) <= longest } ?: halves[0] // The end will be missing.
-    }
     // Half of what a name on one line leaves free is above the icon, the other half below that line.
     val belowIcon = (height - width + LINE * largest) / 2 - 1
-    val twoLines = label(best, room = belowIcon / (2 * LINE))
-    return if (widthOf(name) <= longest && oneLine.size >= twoLines.size) oneLine else twoLines
+    val (lines, size) = fitName(name, width - 4f, one = largest, two = minOf(largest, belowIcon / (2 * LINE)), widthOf)
+    return Label(lines, size, largest)
 }

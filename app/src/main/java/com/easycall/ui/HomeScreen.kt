@@ -67,9 +67,11 @@ fun HomeScreen(
     // Collected even while the app is hidden, so that it comes back with its first frame up to date.
     val recents by data.recents.collectAsState()
     val contacts by data.contacts.collectAsState()
+    val oftenCalled by data.often.collectAsState()
     val days = recents
     val people = contacts
-    if (days == null || people == null) {
+    val often = oftenCalled
+    if (days == null || people == null || often == null) {
         // Only a very slow start gets here: until then the launch picture is still up.
         Box(Modifier.fillMaxSize(), Alignment.Center) { BasicText("Đang mở danh bạ…", style = Texts.Body) }
         return
@@ -108,6 +110,7 @@ fun HomeScreen(
     // Back after a while: start from the top again, with the latest calls and the favorites.
     var leftAt by remember { mutableLongStateOf(Long.MAX_VALUE) }
     LifecycleStartEffect(Unit) {
+        data.isSeen.value = true
         if (SystemClock.elapsedRealtime() > leftAt + AWAY_MS) {
             settingsOpen = false
             keypadOpen = false
@@ -116,7 +119,10 @@ fun HomeScreen(
                 contactList.scrollToItem(0)
             }
         }
-        onStopOrDispose { leftAt = SystemClock.elapsedRealtime() }
+        onStopOrDispose {
+            data.isSeen.value = false
+            leftAt = SystemClock.elapsedRealtime()
+        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -126,7 +132,11 @@ fun HomeScreen(
             RecentCallsHeader(touchable, onSettings = { settingsOpen = true })
             SplitPane(
                 split,
-                minContacts = 180.dp * max(1f, density.fontScale), // Room for one person, however large the letters.
+                minContacts = if (often.isEmpty()) {
+                    180.dp * max(1f, density.fontScale) // Room for one person, however large the letters.
+                } else {
+                    density.roomForOften(often.size)
+                },
                 calls = {
                     RecentCallsCard(
                         days, shownCount, callScroll, split, touchable.nestedScroll(glide.bySwipingCalls),
@@ -136,7 +146,7 @@ fun HomeScreen(
                 },
                 contacts = {
                     ContactsCard(
-                        people, contactList, behind = { split.normal - split.least },
+                        often, people, contactList, behind = { split.normal - split.least },
                         Modifier.nestedScroll(scrolledDown).nestedScroll(glide),
                     ) { data.caller.call(it.number, account = null) }
                 },

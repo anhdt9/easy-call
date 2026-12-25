@@ -50,16 +50,21 @@ class Glyphs(density: Density) {
         Colors.Text,
     )
     val star = density.solid(STAR, 20.dp, Colors.Dim)
-    val person = density.solid(PERSON, 28.dp, Color.White)
 
-    /** Sized for the circle, not for the reader: two letters always have to fit in it. */
-    val initials = Texts.Initials.copy(fontSize = density.run { 19.dp.toSp() })
+    /** For the sign at the edge of a picture that calls when touched. */
+    val smallCall = density.solid(HANDSET, 15.dp, Color.White)
+    val face = Face(48.dp, density)
+    val largeFace = Face(64.dp, density)
 
     fun of(kind: CallKind): ImageBitmap = kinds.getValue(kind)
+}
 
-    companion object {
-        val AvatarSize = 48.dp
-    }
+/** What a round picture of [size] shows of somebody without a photo. */
+@Immutable
+class Face(val size: Dp, density: Density) {
+    /** Sized for the circle, not for the reader: two letters always have to fit in it. */
+    val initials = Texts.Initials.copy(fontSize = density.run { (size * 0.4f).toSp() })
+    val nameless = density.solid(PERSON, size * 0.58f, Color.White)
 }
 
 val LocalGlyphs = staticCompositionLocalOf<Glyphs> { error("No glyphs") }

@@ -2,6 +2,7 @@ package com.easycall
 
 import com.easycall.data.ContactItem.Heading
 import com.easycall.data.ContactItem.Person
+import com.easycall.data.Kept
 import com.easycall.data.Place
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
@@ -98,6 +99,28 @@ class ContactBookTest {
         val book = book(contact("Mẹ", "0912 345 678"))
         assertEquals("Mẹ", book.nameOf("+84912345678"))
         assertNull(book.nameOf("0912345679"))
+    }
+
+    private fun numberOf(name: String, number: String, vararg stored: StoredNumber) = book(*stored).find(Kept(name, number))?.number
+
+    @Test
+    fun `the number that was kept stays, also of somebody with two`() {
+        assertEquals("0902", numberOf("Mẹ", "0902", contact("Mẹ", "0901"), contact("Mẹ", "0902"), contact("Lan", "0903")))
+        assertEquals("+84912345678", numberOf("Mẹ", "0912 345 678", contact("Mẹ", "0901"), contact("Mẹ", "+84912345678")))
+    }
+
+    @Test
+    fun `a new number is found by the name, a new name by the number`() {
+        assertEquals("0909", numberOf("Mẹ", "0901", contact("Lan", "0902"), contact("Mẹ", "0909")))
+        assertEquals("Mẹ yêu", book(contact("Lan", "0902"), contact("Mẹ yêu", "0901")).find(Kept("Mẹ", "0901"))?.title)
+        // Her old number went to somebody else.
+        assertEquals("0909", numberOf("Mẹ", "0901", contact("Quán cơm", "0901"), contact("Mẹ", "0909")))
+    }
+
+    @Test
+    fun `somebody who is gone is not mixed up with others`() {
+        assertNull(numberOf("Mẹ", "0901", contact("Lan", "0902")))
+        assertNull(numberOf("Mẹ", "0901"))
     }
 
     @Test

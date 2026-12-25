@@ -1,40 +1,10 @@
 package com.easycall
 
-import com.easycall.data.StoredNumber
-import com.easycall.data.buildContactBook
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FamilyPhotosTest {
-    private var nextId = 1L
-
-    private fun contacts(vararg people: Pair<String, String>) =
-        buildContactBook(people.map { (name, number) -> StoredNumber(nextId++, name, number) }) { it }.items
-
-    private fun numberOf(name: String, number: String, vararg people: Pair<String, String>) =
-        findPerson(contacts(*people), name, number)?.number
-
-    @Test
-    fun `the number that was picked stays, also of somebody with two`() {
-        assertEquals("0902", numberOf("Mẹ", "0902", "Mẹ" to "0901", "Mẹ" to "0902", "Lan" to "0903"))
-        assertEquals("+84912345678", numberOf("Mẹ", "0912 345 678", "Mẹ" to "0901", "Mẹ" to "+84912345678"))
-    }
-
-    @Test
-    fun `a new number is found by the name, a new name by the number`() {
-        assertEquals("0909", numberOf("Mẹ", "0901", "Lan" to "0902", "Mẹ" to "0909"))
-        assertEquals("Mẹ yêu", findPerson(contacts("Lan" to "0902", "Mẹ yêu" to "0901"), "Mẹ", "0901")?.title)
-        assertEquals("0909", numberOf("Mẹ", "0901", "Quán cơm" to "0901", "Mẹ" to "0909")) // Her old number went to somebody else.
-    }
-
-    @Test
-    fun `somebody who is gone is not mixed up with others`() {
-        assertNull(findPerson(contacts("Lan" to "0902"), "Mẹ", "0901"))
-        assertNull(findPerson(emptyList(), "Mẹ", "0901"))
-    }
-
     /** Letters that are all half as wide as high; the usual size is that of one place on a Pixel's home screen. */
     private fun label(name: String, width: Int = 70, height: Int = 88) =
         labelFor(name, width, height) { it.length * 0.5f }

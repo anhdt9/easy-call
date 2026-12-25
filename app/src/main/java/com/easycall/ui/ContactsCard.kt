@@ -24,19 +24,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.easycall.data.ContactItem
 
 /**
- * Second card: favorites, then everybody else by letter. Only the rows on screen exist. The list begins
- * behind the calls, [behind] pixels above its title, which stays in sight when it gets to the top.
+ * Second card: those called [often], then the favorites, then everybody else by letter. Only the rows on
+ * screen exist. The list begins behind the calls, [behind] pixels above its first title. A title stays in
+ * sight at the top for as long as something below it does.
  */
 @Composable
 fun ContactsCard(
+    often: List<ContactItem.Person>,
     items: List<ContactItem>,
     list: LazyListState,
     behind: () -> Int,
@@ -52,7 +56,11 @@ fun ContactsCard(
     ) {
         // Never without any height, or the list would not count it as its start.
         item(key = "behind") { Layout { _, _ -> layout(0, maxOf(1, behind())) {} } }
-        stickyHeader(key = "title") { Title(count = items.count { it is ContactItem.Person }) }
+        if (often.isNotEmpty()) {
+            stickyHeader(key = "often title") { Title("Hay gọi") }
+            item(key = "often") { OftenCard(often, onCall) }
+        }
+        stickyHeader(key = "title") { Title("Danh bạ", detail = "${items.count { it is ContactItem.Person }} số") }
         if (items.isEmpty()) item { EmptyNote("Danh bạ chưa có ai") }
         items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
             when (item) {
@@ -66,7 +74,7 @@ fun ContactsCard(
 }
 
 @Composable
-private fun Title(count: Int) {
+private fun Title(text: String, detail: String? = null) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -76,8 +84,8 @@ private fun Title(count: Int) {
             .padding(start = 26.dp, end = 26.dp, top = 20.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText("Danh bạ", Modifier.weight(1f), style = Texts.Title)
-        BasicText("$count số", style = Texts.Detail)
+        BasicText(text, Modifier.weight(1f), style = Texts.Title)
+        if (detail != null) BasicText(detail, style = Texts.Detail)
     }
 }
 
@@ -88,7 +96,7 @@ fun GroupHeading(heading: ContactItem.Heading) =
 @Composable
 fun PersonRow(person: ContactItem.Person, modifier: Modifier, button: @Composable () -> Unit = {}) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Avatar(person)
+        Avatar(person, LocalGlyphs.current.face, Modifier.padding(horizontal = 14.dp))
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             BasicText(person.title, style = Texts.Name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (person.subtitle != null) BasicText(person.subtitle, style = Texts.Detail)
@@ -97,14 +105,13 @@ fun PersonRow(person: ContactItem.Person, modifier: Modifier, button: @Composabl
     }
 }
 
+/** The photo of [person], or else the initials. */
 @Composable
-private fun Avatar(person: ContactItem.Person) {
-    val glyphs = LocalGlyphs.current
-    val photo = photoOf(person.photoUri)
+fun Avatar(person: ContactItem.Person, face: Face, modifier: Modifier) {
+    val photo = photoOf(person.photoUri, face.size)
     val color = avatarBrushes[person.colorSeed.mod(avatarBrushes.size)]
-    val circle = Modifier
-        .padding(horizontal = 14.dp)
-        .size(Glyphs.AvatarSize)
+    val circle = modifier
+        .size(face.size)
         .clearAndSetSemantics {}
         .drawWithContent {
             val picture = photo?.value
@@ -112,22 +119,23 @@ private fun Avatar(person: ContactItem.Person) {
                 drawCentered(picture)
             } else {
                 drawCircle(color)
-                if (person.initials == null) drawCentered(glyphs.person)
+                if (person.initials == null) drawCentered(face.nameless)
                 drawContent()
             }
         }
     if (person.initials == null) {
         Spacer(circle)
     } else {
-        BasicText(person.initials, circle.wrapContentSize(), style = glyphs.initials, maxLines = 1)
+        BasicText(person.initials, circle.wrapContentSize(), style = face.initials, maxLines = 1)
     }
 }
 
 @Composable
-private fun photoOf(uri: String?): State<ImageBitmap?>? {
+private fun photoOf(uri: String?, size: Dp): State<ImageBitmap?>? {
     if (uri == null) return null
     val photos = LocalPhotos.current
-    return produceState(photos.cached(uri), uri) { if (value == null) value = photos.load(uri) }
+    val pixels = with(LocalDensity.current) { size.roundToPx() }
+    return produceState(photos.cached(uri, pixels), uri, pixels) { if (value == null) value = photos.load(uri, pixels) }
 }
 
 private val avatarBrushes = avatarColors.map { (from, to) -> Brush.linearGradient(listOf(from, to)) }
