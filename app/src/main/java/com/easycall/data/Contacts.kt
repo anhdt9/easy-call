@@ -68,16 +68,6 @@ data class ContactBook(val items: List<ContactItem>) {
     fun nameOf(number: String): String? = personWith(number)?.name
     operator fun contains(number: String): Boolean = personWith(number) != null
 
-    /** The same with the colors that these [people] have: whoever looks for somebody may look for a color. */
-    fun inColorsOf(people: List<ContactItem.Person>): ContactBook {
-        if (people.isEmpty()) return this
-        val colors = people.associate { it.identity to it.portrait.color }
-        return ContactBook(items.map { item ->
-            val color = (item as? ContactItem.Person)?.let { colors[it.identity] }
-            if (color != null) item.copy(portrait = item.portrait.copy(color = color)) else item
-        })
-    }
-
     /**
      * The one who was kept: also under a new name, or with a new number in the same contact. Never somebody
      * who only has the same name, because a touch would then call the wrong person.

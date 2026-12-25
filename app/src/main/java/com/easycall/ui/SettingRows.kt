@@ -101,20 +101,18 @@ fun Card(content: @Composable ColumnScope.() -> Unit) = Column(
 )
 
 /** The picture in front of a setting. */
-class Sign(val icon: ImageBitmap, val blend: Blend)
-
 @Composable
-fun IconTile(icon: ImageBitmap, blend: Blend) = Spacer(
+fun IconTile(icon: ImageBitmap) = Spacer(
     Modifier
         .size(40.dp)
-        .blend(blend, corner = 40.dp * CORNER)
-        .drawBehind { drawIcon(icon, Color.White) }
+        .background(Colors.Quiet, RoundedCornerShape(40.dp * CORNER))
+        .drawBehind { drawIcon(icon, Colors.OnQuiet) }
 )
 
 /** Leads to another page. All of it can be touched. */
 @Composable
 fun LinkRow(
-    sign: Sign?,
+    icon: ImageBitmap?,
     title: String,
     detail: String,
     hasLine: Boolean = true,
@@ -125,7 +123,7 @@ fun LinkRow(
     val pressed by touches.collectIsPressedAsState()
     val arrow = LocalGlyphs.current.next
     SettingRow(
-        sign, title, detail, hasLine, isAlert = isAlert,
+        icon, title, detail, hasLine, isAlert = isAlert,
         modifier = Modifier
             .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
             .background(if (pressed) Colors.InsetHeld else Color.Transparent),
@@ -135,14 +133,14 @@ fun LinkRow(
 /** A number of calls, from 1 to [max], between two signs to change it. */
 @Composable
 fun CountRow(
-    sign: Sign,
+    icon: ImageBitmap,
     title: String,
     count: Int,
     max: Int,
     detail: String? = null,
     hasLine: Boolean = true,
     onChange: (Int) -> Unit,
-) = SettingRow(sign, title, detail, hasLine) {
+) = SettingRow(icon, title, detail, hasLine) {
     Row(
         Modifier.background(Colors.Inset, RoundedCornerShape(18.dp)),
         verticalAlignment = Alignment.CenterVertically,
@@ -174,13 +172,13 @@ private fun StepButton(label: String, plus: Boolean, enabled: Boolean, onClick: 
 
 @Composable
 fun SwitchRow(
-    sign: Sign?,
+    icon: ImageBitmap?,
     title: String,
     on: Boolean,
     detail: String? = null,
     hasLine: Boolean = true,
     onChange: (Boolean) -> Unit,
-) = SettingRow(sign, title, detail, hasLine, modifier = Modifier.toggles(on, onChange)) { Switch(on) }
+) = SettingRow(icon, title, detail, hasLine, modifier = Modifier.toggles(on, onChange)) { Switch(on) }
 
 /** Belongs to the switch above it, and is there only while that one is on. */
 @Composable
@@ -219,10 +217,10 @@ private fun Switch(on: Boolean) {
     )
 }
 
-/** [sign] is left out where the letters are so large that they need its room. The line above begins where the words do. */
+/** [icon] is left out where the letters are so large that they need its room. The line above begins where the words do. */
 @Composable
 private fun SettingRow(
-    sign: Sign?,
+    icon: ImageBitmap?,
     title: String,
     detail: String?,
     hasLine: Boolean,
@@ -230,18 +228,18 @@ private fun SettingRow(
     isAlert: Boolean = false,
     control: @Composable () -> Unit,
 ) {
-    val hasSign = sign != null && LocalDensity.current.fontScale < 1.4f
+    val hasIcon = icon != null && LocalDensity.current.fontScale < 1.4f
     Row(
         Modifier
-            .drawBehind { if (hasLine) drawTopLine(if (hasSign) SETTING_START + 54.dp else SETTING_START, SETTING_START) }
+            .drawBehind { if (hasLine) drawTopLine(if (hasIcon) SETTING_START + 54.dp else SETTING_START, SETTING_START) }
             .then(modifier)
             .fillMaxWidth()
             .heightIn(min = 68.dp)
             .padding(horizontal = SETTING_START, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (hasSign) {
-            IconTile(sign.icon, sign.blend)
+        if (hasIcon) {
+            IconTile(icon)
             Spacer(Modifier.size(14.dp))
         }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

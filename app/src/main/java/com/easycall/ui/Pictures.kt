@@ -5,14 +5,12 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.Rect
-import android.graphics.Shader.TileMode.CLAMP
 import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.layout.Spacer
@@ -68,20 +66,17 @@ class Pictures(private val context: Context) {
 
     /** A square with round corners for somebody without a photo. Initials are not in it, only what goes behind them. */
     @Synchronized
-    fun avatar(portrait: Portrait, size: Int): ImageBitmap {
+    fun avatar(portrait: Portrait, size: Int, colors: Palette = Colors): ImageBitmap {
         val face = portrait.face
-        val blend = when {
-            face != null -> soft[portrait.color.mod(soft.size)]
-            portrait.initials != null -> vivid[portrait.color.mod(vivid.size)]
-            else -> neutral
-        }
-        return made(Triple(face, blend, size)) {
+        val isUnknown = face == null && portrait.initials == null
+        return made(listOf(face, isUnknown, colors.Quiet, size)) {
             paint(size, size, corner = size * CORNER) {
-                fill(blend, size.toFloat())
+                drawColor(colors.Quiet.toArgb())
                 if (face != null) {
                     drawFace(face, left = -0.03f * size, top = -0.04f * size, size = 1.06f * size)
-                } else if (portrait.initials == null) {
-                    val someone = context.getDrawable(R.drawable.someone)!!
+                } else if (isUnknown) {
+                    val someone = context.getDrawable(R.drawable.someone)!!.mutate()
+                    someone.setTint(colors.OnQuiet.toArgb())
                     val inset = size / 5
                     someone.setBounds(inset, inset, size - inset, size - inset)
                     someone.draw(this)
@@ -149,11 +144,6 @@ private fun paint(width: Int, height: Int, corner: Float = 0f, draw: Canvas.() -
     return bitmap.asImageBitmap()
 }
 
-/** As [brush] does it. */
-private fun Canvas.fill(blend: Blend, size: Float) = drawPaint(Paint().apply {
-    shader = LinearGradient(size * 0.1f, 0f, size * 0.9f, size, blend.bright.toArgb(), blend.deep.toArgb(), CLAMP)
-})
-
 /** Erases what lies outside of a rectangle with round corners. */
 private fun Canvas.cutCorners(width: Int, height: Int, corner: Float) {
     val outside = Path().apply {
@@ -205,7 +195,8 @@ fun Avatar(portrait: Portrait, modifier: Modifier = Modifier, size: Dp = Sizes.A
     val pixels = with(density) { size.roundToPx() }
     val pictures = LocalPictures.current
     val photo = photoOf(portrait.photo, pixels, pixels, corner = (pixels * CORNER).toInt())
-    val plain = remember(portrait, pixels) { pictures.avatar(portrait, pixels) }
+    val colors = Colors
+    val plain = remember(portrait, pixels, colors) { pictures.avatar(portrait, pixels, colors) }
     val square = modifier
         .size(size)
         .clearAndSetSemantics {}
@@ -216,7 +207,7 @@ fun Avatar(portrait: Portrait, modifier: Modifier = Modifier, size: Dp = Sizes.A
         }
     if (portrait.face == null && portrait.initials != null) {
         // Sized for the square, not for the reader: two letters always have to fit in it.
-        val letters = Texts.Initials.copy(fontSize = with(density) { (size * 0.38f).toSp() })
+        val letters = Texts.Initials.copy(color = colors.OnQuiet, fontSize = with(density) { (size * 0.38f).toSp() })
         BasicText(portrait.initials, square.wrapContentSize(), style = letters, maxLines = 1, softWrap = false)
     } else {
         Spacer(square)

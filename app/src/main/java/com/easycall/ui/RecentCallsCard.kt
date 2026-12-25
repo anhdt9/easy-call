@@ -150,11 +150,7 @@ private fun NewestCall(call: RecentCall, onCall: () -> Unit, onSave: () -> Unit)
     // Large letters need the room of the picture.
     val card = with(density) { LocalWindowInfo.current.containerSize.width.toDp() } - Sizes.Margin * 2
     val pictureWidth = minOf(card * 0.32f, 124.dp) * (if (drawn) 1f else 0.78f) / max(1f, density.fontScale)
-    val blend = when {
-        call.kind == CallKind.Missed -> alarming
-        drawn || portrait.initials != null || portrait.photo != null -> vivid[portrait.color.mod(vivid.size)]
-        else -> neutral
-    }
+    val blend = if (call.kind == CallKind.Missed) Colors.NewestMissed else Colors.Newest
     Row(
         Modifier
             .layoutId(CallRowId)

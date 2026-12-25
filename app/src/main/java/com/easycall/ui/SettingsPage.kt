@@ -57,11 +57,11 @@ private fun RecentCallsSettings(settings: Settings) {
     GroupHeading("Cuộc gọi gần đây", belowTitle = true)
     Card {
         CountRow(
-            Sign(glyphs.clock, vivid[2]), "Số cuộc gọi", count, max = Settings.MAX_RECENT,
+            glyphs.clock, "Số cuộc gọi", count, max = Settings.MAX_RECENT,
             hasLine = false, onChange = settings::setRecentCount,
         )
         CountRow(
-            Sign(glyphs.rows, vivid[1]), "Hiện sẵn", minOf(shownCount, count), max = count,
+            glyphs.rows, "Hiện sẵn", minOf(shownCount, count), max = count,
             "Vuốt để xem thêm", onChange = settings::setShownCount,
         )
     }
@@ -75,7 +75,7 @@ private fun BlockingSummary(settings: Settings, blocker: Blocker, onOpen: () -> 
     GroupHeading("Chặn cuộc gọi")
     Card {
         LinkRow(
-            Sign(LocalGlyphs.current.ban, vivid[0]), "Số bị chặn", trouble ?: inWords(rules, starts),
+            LocalGlyphs.current.ban, "Số bị chặn", trouble ?: inWords(rules, starts),
             hasLine = false, isAlert = trouble != null, onClick = onOpen,
         )
     }
@@ -132,11 +132,11 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
     GroupHeading("Khác")
     Card {
         LinkRow(
-            Sign(glyphs.picture, vivid[5]), "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
+            glyphs.picture, "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
             hasLine = false, onClick = actions::addWidget,
         )
         SwitchRow(
-            Sign(glyphs.bolt, vivid[6]), "Luôn sẵn sàng", staysReady,
+            glyphs.bolt, "Luôn sẵn sàng", staysReady,
             if (staysReady) "Mở lên là có ngay" else "Mở lên sẽ chậm hơn, vẫn chặn cuộc gọi",
             onChange = actions::setStaysReady,
         )

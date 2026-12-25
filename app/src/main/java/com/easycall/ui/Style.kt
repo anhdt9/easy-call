@@ -19,7 +19,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.easycall.R
 
-/** What the app looks like. There are only these two: [Dark] and [Light]. */
+/**
+ * What the app looks like. There are only these two: [Dark] and [Light]. A color always means something: green calls,
+ * red was missed, blue is chosen. Everything else stays quiet, so that the eye finds these.
+ */
 class Look private constructor(val isDark: Boolean) {
     val colors = Palette(isDark)
     val texts = TextStyles(colors)
@@ -47,6 +50,10 @@ class Palette(private val isDark: Boolean) {
     /** What lies within a card or on the sheet: a key, a field, a round button. */
     val Inset = pick(0xFF25272F, 0xFFECEEF4)
     val InsetHeld = pick(0xFF41444F, 0xFFCDD1DE)
+
+    /** Behind everybody without a photo, and behind an icon in the settings; and what is written or drawn there. */
+    val Quiet = pick(0xFF2A3042, 0xFFE4E9F6)
+    val OnQuiet = pick(0xFFBAC8F5, 0xFF3A4F9E)
     val Line = pick(0xFF2A2C34, 0xFFE9EAF0)
     val Text = pick(0xFFFFFFFF, 0xFF0C0D12)
     val Dim = pick(0xFFAEB1BE, 0xFF575A69)
@@ -68,6 +75,10 @@ class Palette(private val isDark: Boolean) {
     // The same in both looks. What stands on them is white.
     val Call = Blend(Color(0xFF0B7F3F), Color(0xFF17A34F))
     val Accent = Blend(Color(0xFF3557E6), Color(0xFF5B7DFF))
+
+    /** The large card with the newest call, and the same when that was missed. */
+    val Newest = Blend(Color(0xFF2F458F), Color(0xFF4F69B8))
+    val NewestMissed = Blend(Color(0xFFAE2844), Color(0xFFD15A70))
     val Sim1 = Color(0xFF3463EE)
     val Sim2 = Color(0xFFC9640F)
 
@@ -79,34 +90,6 @@ class Palette(private val isDark: Boolean) {
 
 /** Runs over a surface from its [bright] side to its [deep] one, on which white letters are easy to read. */
 data class Blend(val deep: Color, val bright: Color)
-
-/** For the people. In the order of [com.easycall.data.Face], so that a mother is always orange. */
-val vivid: List<Blend> = listOf(
-    Blend(Color(0xFFCF3A5B), Color(0xFFFF9A5A)),
-    Blend(Color(0xFF1F56DB), Color(0xFF4AA8FF)),
-    Blend(Color(0xFF6D34E0), Color(0xFFB27BFF)),
-    Blend(Color(0xFF0B7C78), Color(0xFF25CDB4)),
-    Blend(Color(0xFF0F6CC4), Color(0xFF4FC1F8)),
-    Blend(Color(0xFFC2510A), Color(0xFFFFB03A)),
-    Blend(Color(0xFF1C7D3C), Color(0xFF68CB5C)),
-    Blend(Color(0xFFC7276D), Color(0xFFFF7BA5)),
-)
-
-/** Behind a missed call, and behind somebody of whom there is only a number. */
-val alarming = Blend(Color(0xFFC81E45), Color(0xFFFF6F86))
-val neutral = Blend(Color(0xFF4A5164), Color(0xFF7D8699))
-
-/** Behind the drawn faces where they are small. In the same order as [vivid]. */
-val soft: List<Blend> = listOf(
-    Blend(Color(0xFFF6906F), Color(0xFFFFCE96)),
-    Blend(Color(0xFF6097F4), Color(0xFFA8D2FF)),
-    Blend(Color(0xFFA57BF2), Color(0xFFDCC6FF)),
-    Blend(Color(0xFF57C5AE), Color(0xFFB5F0DE)),
-    Blend(Color(0xFF6DB6E8), Color(0xFFC4E9FF)),
-    Blend(Color(0xFFF6B24B), Color(0xFFFFE3A1)),
-    Blend(Color(0xFF88C45C), Color(0xFFD2F0AC)),
-    Blend(Color(0xFFF08BB0), Color(0xFFFFC6DA)),
-)
 
 /** Plus Jakarta Sans, see licenses. Only the letters of Vietnamese and Western names; the phone's font has all others. */
 @OptIn(ExperimentalTextApi::class)
@@ -142,7 +125,7 @@ class TextStyles(colors: Palette) {
     val HeroName = Title.copy(color = Color.White, fontSize = 24.sp, lineHeight = 30.sp)
     val HeroDetail = base.copy(color = Color.White, fontSize = 15.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
     val TileName = base.copy(
-        color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
+        fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 }

@@ -27,7 +27,6 @@ import com.easycall.data.StrangerCalls
 import com.easycall.data.buildContactBook
 import com.easycall.data.displayNumber
 import com.easycall.data.groupByDay
-import com.easycall.data.inOwnColors
 import com.easycall.data.mayBeCallingBack
 import com.easycall.data.mayBeInContacts
 import com.easycall.data.readCallLog
@@ -105,7 +104,8 @@ class HomeData(private val app: EasyCallApp) {
     private val mayReadContacts = MutableStateFlow(app.may(READ_CONTACTS))
     private val mayReadCalls = MutableStateFlow(app.may(READ_CALL_LOG))
 
-    private val plainBook: StateFlow<Part<ContactBook>> =
+    /** Everybody in the contacts. */
+    private val book: StateFlow<Part<ContactBook>> =
         keepCurrent(ContactsContract.AUTHORITY_URI, mayReadContacts) {
             buildContactBook(readContacts(resolver), ::displayNumber)
         }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
@@ -132,22 +132,15 @@ class HomeData(private val app: EasyCallApp) {
             readCallLog(resolver, limit = 200, settings.showBlocked.value, startsToHide(), app.packageName)
         }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
-    /** The people this phone talks with most, each in another color. Nobody, as long as that cannot be known. */
+    /** The people this phone talks with most. Nobody, as long as that cannot be known. */
     val often: StateFlow<Part<List<Person>>> =
-        combine(oftenCalled.order, plainBook, log) { order, book, log ->
+        combine(oftenCalled.order, book, log) { order, book, log ->
             when {
-                book is Part.Ready && order != null -> Part.Ready(oftenCalled.inPlaces(order, book.value).inOwnColors())
+                book is Part.Ready && order != null -> Part.Ready(oftenCalled.inPlaces(order, book.value))
                 book is Part.Loading || log is Part.Loading -> Part.Loading
                 book is Part.Ready && log is Part.Ready -> Part.Loading // About to be counted for the first time.
                 else -> Part.Ready(emptyList())
             }
-        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
-
-    /** Everybody in the contacts, and those called most in the same colors as there. */
-    private val book: StateFlow<Part<ContactBook>> =
-        combine(plainBook, often, oftenCalled.order) { book, often, order ->
-            // Once they have been counted it only takes a moment until they are known.
-            if (often is Part.Loading && order != null) Part.Loading else book.map { it.inColorsOf(often.value.orEmpty()) }
         }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
     val contacts: StateFlow<Part<List<ContactItem>>> =
@@ -189,8 +182,8 @@ class HomeData(private val app: EasyCallApp) {
         }
         scope.launch {
             if (oftenCalled.isCounted) delay(5_000) // Not urgent then. Opening the app comes first.
-            keepCurrent(CallLog.Calls.CONTENT_URI, mayReadCalls, merge(plainBook, app.clockChanges(), isSeen)) {
-                val contacts = plainBook.value.value
+            keepCurrent(CallLog.Calls.CONTENT_URI, mayReadCalls, merge(book, app.clockChanges(), isSeen)) {
+                val contacts = book.value.value
                 // Nobody gets another place while the user looks: the finger may already be on its way there.
                 val mayChange = !isSeen.value || !oftenCalled.isCounted
                 if (contacts != null && mayChange) oftenCalled.update(contacts) { readTalks(resolver) }
@@ -227,7 +220,7 @@ class HomeData(private val app: EasyCallApp) {
     /** Somebody in the contacts, or whom this phone has called: a taxi, say, that now calls back. When in doubt, yes. */
     private fun isKnown(number: String, stop: CancellationSignal): Boolean {
         if (!app.may(READ_CONTACTS) || !app.may(READ_CALL_LOG)) return true
-        if (plainBook.value.value?.contains(number) == true || mayBeInContacts(resolver, number, stop)) return true
+        if (book.value.value?.contains(number) == true || mayBeInContacts(resolver, number, stop)) return true
         val now = System.currentTimeMillis()
         return mayBeCallingBack(number, readCalledLately(resolver, now, stop), now)
     }

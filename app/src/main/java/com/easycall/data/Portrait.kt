@@ -8,22 +8,14 @@ data class Portrait(
     val face: Face? = null,
     /** Null when there is no letter to show. */
     val initials: String? = null,
-    /** Which of the app's [COLORS], by any number. The same name has the same everywhere. */
-    val color: Int = 0,
 )
-
-/** How many colors there are for people. */
-const val COLORS = 8
 
 /** A new picture may come under the [uri] of the old one, but then with another [version]. */
 data class Photo(val uri: String, val version: Long)
 
-fun portraitOf(name: String, photo: Photo? = null): Portrait {
-    val face = faceFor(name)
-    return Portrait(photo, face, initialsOf(name), color = face?.ordinal ?: name.hashCode())
-}
+fun portraitOf(name: String, photo: Photo? = null) = Portrait(photo, faceFor(name), initialsOf(name))
 
-/** The faces that have been drawn, named after the first one who gets it. Their order decides about their colors. */
+/** The faces that have been drawn, named after the first one who gets it. */
 enum class Face { Mother, Father, Daughter, Son, Doctor, Aunt, Uncle, Wife, Grandmother, Grandfather, Boy }
 
 /**

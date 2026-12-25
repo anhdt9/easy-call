@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -59,7 +60,7 @@ fun Density.roomForOften(people: Int): Dp {
     return title + (tileHeight() + Gap) * rows + 78.dp
 }
 
-/** The people this phone talks with most, each on a colored tile. All of it is one button that calls. */
+/** The people this phone talks with most, each on a tile. All of it is one button that calls. */
 @Composable
 fun OftenCard(people: List<Person>, onCall: (Person) -> Unit) {
     val density = LocalDensity.current
@@ -99,7 +100,6 @@ private fun Tile(
     val glyphs = LocalGlyphs.current
     val pictures = LocalPictures.current
     val portrait = person.portrait
-    val blend = vivid[portrait.color.mod(vivid.size)]
     val height = density.tileHeight()
     val photo = with(density) { photoOf(portrait.photo, width.roundToPx(), height.roundToPx(), corner = 0) }
     val figure = portrait.face?.let { pictures.face(it, with(density) { TileFace.roundToPx() }) }
@@ -111,13 +111,9 @@ private fun Tile(
             .clearAndSetSemantics { contentDescription = "Gọi ${person.title}" + if (ending != null) ", số cuối $ending" else "" }
             .clip(RoundedCornerShape(TileCorner))
             .drawWithCache {
-                // Deep behind the name, bright behind the person.
-                val color = Brush.linearGradient(
-                    0f to blend.deep, 0.3f to blend.deep, 1f to blend.bright,
-                    start = Offset(size.width * 0.7f, 0f), end = Offset(size.width * 0.3f, size.height),
-                )
                 val shade = Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.72f), 0.62f to Color.Transparent)
                 val sign = CallSignSide.toPx()
+                val green = Colors.Call.brush(Size(sign, sign))
                 val corner = Offset(size.width - sign - 7.dp.toPx(), size.height - sign - 7.dp.toPx())
                 onDrawBehind {
                     val picture = photo?.value
@@ -125,12 +121,12 @@ private fun Tile(
                         drawImage(picture)
                         drawRect(shade)
                     } else {
-                        drawRect(color)
-                        drawCircle(Color.White.copy(alpha = 0.16f), 52.dp.toPx(), Offset(38.dp.toPx(), size.height - 18.dp.toPx()))
+                        drawRect(Colors.Card)
+                        drawCircle(Colors.Quiet, 52.dp.toPx(), Offset(38.dp.toPx(), size.height - 18.dp.toPx()))
                         if (figure != null) drawImage(figure, Offset(3.dp.toPx(), size.height - figure.height))
                     }
-                    drawRoundRect(Color.White, corner, Size(sign, sign), CornerRadius(sign * CORNER))
-                    drawIcon(glyphs.smallCall, Colors.CallSign, corner + Offset(sign / 2, sign / 2))
+                    translate(corner.x, corner.y) { drawRoundRect(green, size = Size(sign, sign), cornerRadius = CornerRadius(sign * CORNER)) }
+                    drawIcon(glyphs.smallCall, Color.White, corner + Offset(sign / 2, sign / 2))
                 }
             },
     ) {
@@ -138,7 +134,7 @@ private fun Tile(
         BasicText(
             name.lines.joinToString("\n"),
             Modifier.padding(start = 11.dp, end = 2.dp, top = 8.dp),
-            style = Texts.TileName.copy(fontSize = size, lineHeight = size * LINE),
+            style = Texts.TileName.copy(if (photo?.value != null) Color.White else Colors.Text, fontSize = size, lineHeight = size * LINE),
             maxLines = name.lines.size,
             overflow = TextOverflow.Ellipsis,
         )
@@ -148,7 +144,7 @@ private fun Tile(
             BasicText(
                 "…$ending",
                 below.padding(7.dp).background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(9.dp)).padding(horizontal = 6.dp, vertical = 3.dp),
-                style = Texts.TileName.copy(fontSize = with(density) { 14.dp.toSp() }),
+                style = Texts.TileName.copy(Color.White, fontSize = with(density) { 14.dp.toSp() }),
             )
         } else if (portrait.face == null && portrait.initials != null && photo?.value == null) {
             // As large as they can be next to the sign for calling.
@@ -156,7 +152,7 @@ private fun Tile(
             val large = with(density) { minOf(27.dp, room / widthOf(portrait.initials)).toSp() }
             BasicText(
                 portrait.initials, below.padding(start = 11.dp, bottom = 7.dp),
-                style = Texts.Initials.copy(fontSize = large), maxLines = 1, softWrap = false,
+                style = Texts.Initials.copy(color = Colors.OnQuiet, fontSize = large), maxLines = 1, softWrap = false,
             )
         }
     }

@@ -1,14 +1,11 @@
 package com.easycall
 
-import com.easycall.data.COLORS
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.Face
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
 import com.easycall.data.faceFor
-import com.easycall.data.inOwnColors
 import com.easycall.data.initialsOf
-import com.easycall.data.portraitOf
 import com.easycall.ui.endingsOf
 import java.text.Normalizer
 import org.junit.Assert.assertEquals
@@ -52,39 +49,6 @@ class PortraitTest {
         assertEquals("NT", initialsOf("Nguyễn Thị Phương Thảo (Công ty Điện lực)"))
         assertEquals("L", initialsOf("(Lan)"))
         assertNull(initialsOf("❤️"))
-    }
-
-    @Test
-    fun `the same name always has the same color`() {
-        assertEquals(portraitOf("Lan"), portraitOf("Lan"))
-        assertEquals(portraitOf("Mẹ").color, portraitOf("Mẹ yêu").color)
-    }
-
-    private fun people(vararg names: String) = buildContactBook(
-        names.mapIndexed { i, name -> StoredNumber(i + 1L, name, "090000000$i", contact = "contact $i") },
-    ) { it }
-
-    private fun colorsOf(people: List<Person>) = people.associate { it.title to it.portrait.color.mod(COLORS) }
-
-    @Test
-    fun `of those called most nobody has the color of somebody else, and a mother always the same`() {
-        for (names in listOf(listOf("Mẹ", "Bố", "Lan", "Hoa", "Minh", "Tuấn", "Tuyết", "Hùng"), List(8) { "Mẹ $it" }, List(8) { "A$it" })) {
-            val book = people(*names.toTypedArray())
-            val colors = colorsOf(names.reversed().map { name -> book.items.first { (it as? Person)?.title == name } as Person }.inOwnColors())
-            assertEquals("$names", 8, colors.values.toSet().size)
-            if ("Mẹ" in names) assertEquals(listOf(0, 1), listOf(colors["Mẹ"], colors["Bố"]))
-        }
-        assertEquals("more than there are colors", 10, people(*Array(10) { "B$it" }).items.filterIsInstance<Person>().inOwnColors().size)
-    }
-
-    @Test
-    fun `everybody has one color in all lists`() {
-        val book = people("Mẹ", "Mẹ chồng", "Lan", "Hoa")
-        val often = book.items.filterIsInstance<Person>().filter { it.title != "Hoa" }.inOwnColors()
-        val all = colorsOf(book.inColorsOf(often).items.filterIsInstance<Person>())
-        assertEquals(colorsOf(often), all - "Hoa")
-        assertEquals("Hoa".hashCode().mod(COLORS), all["Hoa"])
-        assertEquals(book, book.inColorsOf(emptyList()))
     }
 
     @Test

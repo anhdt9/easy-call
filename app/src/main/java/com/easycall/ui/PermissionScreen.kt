@@ -51,9 +51,9 @@ fun PermissionScreen(onAllow: () -> Unit) {
                 Modifier.fillMaxWidth().background(Colors.Card, RoundedCornerShape(Sizes.CardCorner)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Reason(glyphs.people, vivid[0], "Hiện danh bạ")
-                Reason(glyphs.clock, vivid[2], "Hiện các cuộc gọi gần đây")
-                Reason(glyphs.call, Colors.Call, "Gọi ngay khi bấm nút xanh")
+                Reason(glyphs.people, "Hiện danh bạ")
+                Reason(glyphs.clock, "Hiện các cuộc gọi gần đây")
+                Reason(glyphs.call, "Gọi ngay khi bấm nút xanh")
             }
             BasicText("Điện thoại sẽ hỏi 3 lần. Mỗi lần hãy bấm “Cho phép”.", style = Texts.Body)
         }
@@ -81,7 +81,7 @@ private fun Family() {
             .fillMaxWidth()
             .height(164.dp)
             .clip(RoundedCornerShape(Sizes.CardCorner))
-            .blend(vivid[2], corner = Sizes.CardCorner)
+            .blend(Colors.Newest, corner = Sizes.CardCorner)
             .drawBehind {
                 drawCircle(Color.White.copy(alpha = 0.16f), 110.dp.toPx(), Offset(size.width / 2, size.height - 10.dp.toPx()))
                 for ((figure, aside) in figures) {
@@ -92,8 +92,8 @@ private fun Family() {
 }
 
 @Composable
-private fun Reason(icon: ImageBitmap, blend: Blend, text: String) =
+private fun Reason(icon: ImageBitmap, text: String) =
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconTile(icon, blend)
+        IconTile(icon)
         BasicText(text, style = Texts.Name)
     }

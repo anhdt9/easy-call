@@ -14,7 +14,6 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader.TileMode.CLAMP
@@ -37,9 +36,9 @@ import com.easycall.data.Portrait
 import com.easycall.data.someMayBeMissing
 import com.easycall.ui.CORNER
 import com.easycall.ui.LINE
+import com.easycall.ui.Look
 import com.easycall.ui.fitName
 import com.easycall.ui.readPhoto
-import com.easycall.ui.vivid
 import com.easycall.ui.widthsIn
 
 /** Draws every [FamilyWidget] and remembers whom each of them is for. */
@@ -197,23 +196,18 @@ class FamilyPhotos(private val context: Context) {
                 it.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // The only kind that this canvas can draw.
             }
         }
-        val blend = vivid[portrait.color.mod(vivid.size)]
+        val colors = Look.Light.colors // On any wallpaper.
         val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = if (photo != null) {
-                BitmapShader(photo, CLAMP, CLAMP)
-            } else {
-                LinearGradient(side * 0.1f, 0f, side * 0.9f, side, blend.bright.toArgb(), blend.deep.toArgb(), CLAMP)
-            }
+            if (photo != null) shader = BitmapShader(photo, CLAMP, CLAMP) else color = colors.Quiet.toArgb()
         }
         drawRoundRect(0f, 0f, side, side, corner, corner, fill)
         if (photo == null && portrait.face != null) {
             withClip(Path().apply { addRoundRect(0f, 0f, side, side, corner, corner, Path.Direction.CW) }) {
-                drawCircle(side * 0.42f, side * 0.86f, side * 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF })
                 drawBitmap(context.pictures.face(portrait.face, size).asAndroidBitmap(), -side * 0.05f, side * 0.03f, null)
             }
         } else if (photo == null && portrait.initials != null) {
             val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
+                color = colors.OnQuiet.toArgb()
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.CENTER
                 textSize = side * 0.38f

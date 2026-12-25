@@ -47,19 +47,6 @@ fun mostCalled(talks: List<Talk>, contacts: ContactBook, now: Long): List<Person
 private const val THREE_MONTHS = 90 * 24 * 60 * 60 * 1000L
 
 /**
- * Gives everybody a color that nobody else here has, for as long as there are enough: the one they would have
- * anyway if it is still free, or else the next one. Those with a drawn face come first, so a mother is always orange.
- */
-fun List<Person>.inOwnColors(): List<Person> {
-    val taken = HashSet<Int>()
-    val colors = sortedBy { it.portrait.face == null }.associateWith { person ->
-        if (taken.size == COLORS) taken.clear()
-        (0 until COLORS).map { (person.portrait.color.mod(COLORS) + it) % COLORS }.first(taken::add)
-    }
-    return map { it.copy(portrait = it.portrait.copy(color = colors.getValue(it))) }
-}
-
-/**
  * Who is shown as called most, and at which place. People learn where somebody is and touch there without
  * reading, so everybody is counted anew only after a week. Until then nobody moves.
  */
