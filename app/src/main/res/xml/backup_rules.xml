@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For Android 11, see also data_extraction_rules. Only the settings: numbers, names and calls stay on the phone. -->
+<full-backup-content>
+    <include domain="sharedpref" path="settings.xml" />
+</full-backup-content>

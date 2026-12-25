@@ -1,7 +1,11 @@
 package com.easycall
 
+import android.provider.CallLog.Calls
 import com.easycall.data.CallKind
+import com.easycall.data.Face
+import com.easycall.data.Line
 import com.easycall.data.LoggedCall
+import com.easycall.data.Portrait
 import com.easycall.data.Saving
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
@@ -9,11 +13,16 @@ import com.easycall.data.callDetail
 import com.easycall.data.dayLabel
 import com.easycall.data.duration
 import com.easycall.data.groupByDay
+import com.easycall.data.isBlockedByOthers
+import com.easycall.data.withoutStarts
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RecentCallsTest {
@@ -25,9 +34,12 @@ class RecentCallsTest {
         number: String? = "0900000001",
         savedName: String? = null,
         kind: CallKind = CallKind.Incoming,
+        line: Line = Line(null, null),
+        blockedByOthers: Boolean = false,
     ) = LoggedCall(
         id = at.hashCode().toLong(), number = number, savedName = savedName, kind = kind,
-        startedAt = LocalDateTime.parse(at).atZone(zone).toInstant().toEpochMilli(), seconds = 65, accountId = null,
+        startedAt = LocalDateTime.parse(at).atZone(zone).toInstant().toEpochMilli(), seconds = 65,
+        line = line, blockedByOthers = blockedByOthers,
     )
 
     /** [contacts]: number to name, null for a contact that has none. */
@@ -90,6 +102,81 @@ class RecentCallsTest {
     }
 
     @Test
+    fun `calls through another SIM, or blocked by somebody else, keep a row of their own`() {
+        val number = "0900000001"
+        val rows = group(
+            call("2026-12-24T09:06", number, line = Line("phone", "1")), call("2026-12-24T09:05", number, line = Line("phone", "2")),
+            call("2026-12-24T09:04", number, line = Line("other", "2")), call("2026-12-24T09:03", number, line = Line("other", "2")),
+            call("2026-12-24T09:02", number, kind = CallKind.Blocked), call("2026-12-24T09:01", number, kind = CallKind.Blocked, blockedByOthers = true),
+        ).single().calls
+        assertEquals(listOf("09:06", "09:05", "09:04", "09:02", "09:01"), rows.map { it.time })
+        assertEquals(listOf("Đã chặn" to Saving.Possible, "Máy đã chặn" to null), rows.takeLast(2).map { it.detail to it.saving })
+    }
+
+    @Test
+    fun `who has blocked a call`() {
+        val app = "com.easycall"
+        fun byOthers(reason: Int, screenedBy: String?) = isBlockedByOthers(reason, screenedBy, app)
+        assertFalse("nobody", byOthers(Calls.BLOCK_REASON_NOT_BLOCKED, null))
+        assertFalse(byOthers(Calls.BLOCK_REASON_CALL_SCREENING_SERVICE, "com.easycall/com.easycall.BlockService"))
+        assertFalse("not said", byOthers(Calls.BLOCK_REASON_CALL_SCREENING_SERVICE, null))
+        assertTrue(byOthers(Calls.BLOCK_REASON_CALL_SCREENING_SERVICE, "com.easycall.other/com.easycall.BlockService"))
+        assertTrue("the phone's own list", byOthers(Calls.BLOCK_REASON_BLOCKED_NUMBER, null))
+    }
+
+    /** What is left of these calls when the numbers that begin with 02 are hidden: their times. */
+    private fun shown(vararg calls: LoggedCall, starts: List<String> = listOf("02"), contacts: Map<String, String?> = emptyMap()) =
+        calls.toList().withoutStarts(starts, book(contacts)).map { Instant.ofEpochMilli(it.startedAt).atZone(zone).toLocalTime().toString() }
+
+    @Test
+    fun `numbers with a blocked beginning are left out, whether that was blocked or had still rung`() {
+        val landline = "02471012345"
+        val calls = arrayOf(
+            call("2026-12-24T09:07", "0912345678", kind = CallKind.Blocked),
+            call("2026-12-24T09:06", landline, kind = CallKind.Blocked), call("2026-12-24T09:05", "+842471012345", kind = CallKind.Missed),
+            call("2026-12-24T09:04", landline, kind = CallKind.Rejected), call("2026-12-24T09:03", landline),
+            call("2026-12-24T09:02", null, kind = CallKind.Blocked), call("2026-12-24T09:01", "0212345678901"),
+        )
+        assertEquals(listOf("09:07", "09:02"), shown(*calls))
+        assertEquals(listOf("09:07", "09:02"), shown(*calls, starts = listOf("+842")))
+        assertEquals(calls.size, shown(*calls, starts = emptyList()).size)
+        assertEquals(calls.size, shown(*calls, starts = listOf("059")).size)
+    }
+
+    @Test
+    fun `a contact is never left out, nor a call from this phone, nor who may be calling back`() {
+        val landline = "02471012345"
+        val missed = call("2026-12-24T09:00", landline, kind = CallKind.Missed)
+        assertEquals(emptyList<String>(), shown(missed))
+        assertEquals(listOf("09:00"), shown(missed, contacts = mapOf("+842471012345" to "Bệnh viện")))
+        assertEquals(listOf("09:00", "08:00"), shown(missed, call("2026-12-18T08:00", "+842471012345", kind = CallKind.Outgoing)))
+        assertEquals("called too long ago", listOf("08:00"), shown(missed, call("2026-12-17T08:00", landline, kind = CallKind.Outgoing)))
+        assertEquals("the ambulance", listOf("09:00", "10:00"), shown(missed, call("2026-12-22T10:00", "115", kind = CallKind.Outgoing)))
+        assertEquals("that was before", listOf("08:00"), shown(missed, call("2026-12-22T08:00", "115", kind = CallKind.Outgoing)))
+    }
+
+    @Test
+    fun `the newest call tells its day too`() {
+        val moments = group(
+            call("2026-12-24T14:05", "1"), call("2026-12-23T08:30", "2"), call("2026-12-22T21:07", "3"), call("2025-12-31T00:01", "4"),
+        ).flatMap { it.calls }.map { it.moment }
+        assertEquals(listOf("14:05 hôm nay", "08:30 hôm qua", "21:07 thứ Ba, 22/12", "00:01 thứ Tư, 31/12/2025"), moments)
+    }
+
+    @Test
+    fun `every call has a picture`() {
+        val (mother, saved, stranger, hidden) = group(
+            call("2026-12-24T09:04", "1"), call("2026-12-24T09:03", "2", savedName = "Anh Ba Sửa Xe"),
+            call("2026-12-24T09:02", "3", savedName = " 3 "), call("2026-12-24T09:01", null),
+            contacts = mapOf("1" to "Mẹ"),
+        ).single().calls
+        assertEquals(Face.Mother, mother.portrait.face)
+        assertEquals("AX", saved.portrait.initials)
+        assertEquals("<3>", stranger.title)
+        assertEquals(listOf(Portrait(), Portrait()), listOf(stranger.portrait, hidden.portrait))
+    }
+
+    @Test
     fun `the limit counts rows, not calls`() {
         val calls = arrayOf(
             call("2026-12-24T09:04", number = "1"), call("2026-12-24T09:03", number = "1"),
@@ -140,6 +227,8 @@ class RecentCallsTest {
         assertEquals("5 giây", duration(5))
         assertEquals("1 phút", duration(60))
         assertEquals("2 phút 5 giây", duration(125))
+        assertEquals(listOf("9 phút 59 giây", "10 phút", "12 phút"), listOf(599L, 600L, 754L).map { duration(it) })
+        assertEquals(listOf("59 giây", "2 phút", "1 giờ"), listOf(59L, 125L, 3725L).map { duration(it, brief = true) })
         assertEquals("1 giờ", duration(3600))
         assertEquals("1 giờ 2 phút", duration(3725))
     }
@@ -151,5 +240,12 @@ class RecentCallsTest {
         assertEquals("Gọi nhỡ", callDetail(CallKind.Missed, 20))
         assertEquals("Đã từ chối", callDetail(CallKind.Rejected, 0))
         assertEquals("Đã chặn", callDetail(CallKind.Blocked, 0))
+        assertEquals("Gọi đến · 2 phút", callDetail(CallKind.Incoming, 125, brief = true))
+        assertEquals("Không nghe máy", callDetail(CallKind.Outgoing, 0, brief = true))
+        assertEquals("Nghe ở máy khác", callDetail(CallKind.AnsweredElsewhere, 60, brief = true))
+        for (kind in CallKind.entries) for (seconds in listOf(0L, 7, 125, 3725)) {
+            val (detail, brief) = listOf(false, true).map { callDetail(kind, seconds, brief = it) }
+            assertTrue("$brief / $detail", brief.length <= detail.length)
+        }
     }
 }

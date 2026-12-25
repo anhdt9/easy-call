@@ -14,10 +14,18 @@ class StrangerCalls(context: Context) {
     fun isRepeated(number: String, at: Long): Boolean {
         val key = phoneKey(number)
         val repeated = isSoonAfter(prefs.getLong(key, 0), at)
-        val outdated = prefs.all.filterValues { !isSoonAfter(it as Long, at) }.keys
-        prefs.edit().apply { outdated.forEach(::remove) }.putLong(key, at).apply()
+        forgetBefore(at)
+        prefs.edit().putLong(key, at).apply()
         return repeated
     }
+
+    /** Leaves only the numbers that still count for a call at the time [now]. */
+    fun forgetBefore(now: Long) {
+        val outdated = prefs.all.filterValues { !isSoonAfter(it as Long, now) && it != now }.keys
+        if (outdated.isNotEmpty()) prefs.edit().apply { outdated.forEach(::remove) }.apply()
+    }
+
+    fun forgetAll() = prefs.edit().clear().apply()
 
     companion object {
         /** Also stated on the settings page. */

@@ -1,9 +1,8 @@
 package com.easycall
 
-import android.appwidget.AppWidgetManager
+import android.Manifest.permission.READ_CONTACTS
 import android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID
 import android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
-import android.content.ComponentName
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -26,16 +25,18 @@ class PickPersonActivity : LookActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (!hasPermissions()) {
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-            return
-        }
+        if (!may(READ_CONTACTS)) return openApp()
         paintWindow()
         show {
             val contacts by homeData.contacts.collectAsState()
-            PersonPicker(contacts.orEmpty(), onPick = ::onPick, onClose = ::finish)
+            PersonPicker(contacts, onAllow = ::openApp, onPick = ::onPick, onClose = ::finish)
         }
+    }
+
+    /** There it says what is missing. */
+    private fun openApp() {
+        startActivity(Intent(this, MainActivity::class.java))
+        finish()
     }
 
     private fun onPick(person: Person) {
@@ -48,20 +49,17 @@ class PickPersonActivity : LookActivity() {
             setResult(RESULT_OK, Intent().putExtra(EXTRA_APPWIDGET_ID, widget))
             finish()
         } else {
-            homeData.photos.putIntoNext(person)
             lifecycleScope.launch {
-                askForWidget()
+                askForWidget(person)
                 finish()
             }
         }
     }
 
     /** The home screen puts a question on top of this page. One that does not leaves the work to the user. */
-    private suspend fun askForWidget() {
-        val widget = ComponentName(this, FamilyWidget::class.java)
-        AppWidgetManager.getInstance(this).requestPinAppWidget(widget, null, null)
+    private suspend fun askForWidget(person: Person) {
         val state = lifecycle.currentStateFlow
-        if (withTimeoutOrNull(1_500) { state.first { it < Lifecycle.State.RESUMED } } != null) {
+        if (homeData.photos.askFor(person) && withTimeoutOrNull(1_500) { state.first { it < Lifecycle.State.RESUMED } } != null) {
             state.first { it == Lifecycle.State.RESUMED }
         } else {
             val steps = "Giữ ngón tay trên màn hình chính, chọn “Tiện ích”, rồi chọn “Easy Call”"

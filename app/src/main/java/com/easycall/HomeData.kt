@@ -1,5 +1,7 @@
 package com.easycall
 
+import android.Manifest.permission.READ_CALL_LOG
+import android.Manifest.permission.READ_CONTACTS
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
@@ -7,6 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.database.ContentObserver
 import android.net.Uri
+import android.os.CancellationSignal
 import android.os.Process
 import android.os.SystemClock
 import android.provider.CallLog
@@ -14,7 +17,7 @@ import android.provider.ContactsContract
 import android.util.Log
 import com.easycall.data.BlockRule
 import com.easycall.data.CallDay
-import com.easycall.data.Caller
+import com.easycall.data.ContactBook
 import com.easycall.data.ContactItem
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.HelpCalls
@@ -24,16 +27,20 @@ import com.easycall.data.StrangerCalls
 import com.easycall.data.buildContactBook
 import com.easycall.data.displayNumber
 import com.easycall.data.groupByDay
+import com.easycall.data.inOwnColors
+import com.easycall.data.mayBeCallingBack
 import com.easycall.data.mayBeInContacts
 import com.easycall.data.readCallLog
+import com.easycall.data.readCalledLately
 import com.easycall.data.readContacts
 import com.easycall.data.readSims
 import com.easycall.data.readTalks
 import com.easycall.data.ruleAgainst
 import com.easycall.data.saveContact
-import com.easycall.data.wasCalledLately
+import com.easycall.data.withoutStarts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
@@ -43,14 +50,17 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -63,48 +73,96 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/** Something the app reads from the phone, as far as it has got with it. */
+sealed interface Part<out T> {
+    data object Loading : Part<Nothing>
+
+    /** The user has not allowed it. */
+    data object NotAllowed : Part<Nothing>
+
+    /** The phone does not hand it out at the moment. The app keeps trying. */
+    data object Failed : Part<Nothing>
+
+    data class Ready<T>(val value: T) : Part<T>
+}
+
+val <T> Part<T>.value: T? get() = (this as? Part.Ready)?.value
+
 /**
  * Everything the screen shows, loaded once and then kept current for as long as the process lives.
- * With [ReadyService] running that is always, so opening the app finds its lists ready.
+ * With [ReadyService] running that is always, so opening the app finds its lists ready. Each list is
+ * loaded on its own: one that is missing does not keep the others off the screen.
  */
-class HomeData(app: EasyCallApp) {
+class HomeData(private val app: EasyCallApp) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val resolver = app.contentResolver
     val settings = app.settings
-    val caller = Caller(app)
     private val helpCalls = HelpCalls(app)
     private val strangerCalls = StrangerCalls(app)
     private val oftenCalled = OftenCalled(app)
     private val saving = Mutex()
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val mayReadContacts = MutableStateFlow(app.may(READ_CONTACTS))
+    private val mayReadCalls = MutableStateFlow(app.may(READ_CALL_LOG))
 
-    private val book = keepCurrent(ContactsContract.AUTHORITY_URI) {
-        buildContactBook(readContacts(resolver), ::displayNumber)
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val plainBook: StateFlow<Part<ContactBook>> =
+        keepCurrent(ContactsContract.AUTHORITY_URI, mayReadContacts) {
+            buildContactBook(readContacts(resolver), ::displayNumber)
+        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
+
+    private val _sims = MutableStateFlow<List<Sim>?>(null)
+
+    /** The SIMs in the phone right now. Null when the app cannot tell. Read together with the calls, and each time the app is opened. */
+    val sims: StateFlow<List<Sim>?> = _sims.asStateFlow()
+
+    /** The first card leaves out who calls from a number that begins like this. */
+    private val hiddenStarts: Flow<List<String>> = with(settings) {
+        combine(showBlocked, showBlockedStarts, blockRules, blockedStarts) { _, _, _, _ -> startsToHide() }.distinctUntilChanged()
+    }
+
+    private fun startsToHide(): List<String> = with(settings) {
+        val areBlocked = BlockRule.Starts in blockRules.value
+        if (areBlocked && !(showBlocked.value && showBlockedStarts.value)) blockedStarts.value else emptyList()
+    }
 
     // Many more than are shown: several calls can share a row, and changing the setting needs no new query.
-    private val log = keepCurrent(CallLog.Calls.CONTENT_URI, settings.showBlocked.drop(1)) {
-        readCallLog(resolver, limit = 200, settings.showBlocked.value) to readSims(app)
-    }.stateIn(scope, SharingStarted.Eagerly, null)
+    private val log =
+        keepCurrent(CallLog.Calls.CONTENT_URI, mayReadCalls, merge(settings.showBlocked.drop(1), hiddenStarts.drop(1))) {
+            _sims.value = readSims(app)
+            readCallLog(resolver, limit = 200, settings.showBlocked.value, startsToHide(), app.packageName)
+        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
-    /** The SIMs in the phone right now. Read together with the calls, and each time the app is opened. */
-    val sims: StateFlow<List<Sim>> =
-        log.map { it?.second.orEmpty() }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** The people this phone talks with most, each in another color. Nobody, as long as that cannot be known. */
+    val often: StateFlow<Part<List<Person>>> =
+        combine(oftenCalled.order, plainBook, log) { order, book, log ->
+            when {
+                book is Part.Ready && order != null -> Part.Ready(oftenCalled.inPlaces(order, book.value).inOwnColors())
+                book is Part.Loading || log is Part.Loading -> Part.Loading
+                book is Part.Ready && log is Part.Ready -> Part.Loading // About to be counted for the first time.
+                else -> Part.Ready(emptyList())
+            }
+        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
-    /** Null until loaded. */
-    val contacts: StateFlow<List<ContactItem>?> =
-        book.map { it?.items }.stateIn(scope, SharingStarted.Eagerly, null)
+    /** Everybody in the contacts, and those called most in the same colors as there. */
+    private val book: StateFlow<Part<ContactBook>> =
+        combine(plainBook, often, oftenCalled.order) { book, often, order ->
+            // Once they have been counted it only takes a moment until they are known.
+            if (often is Part.Loading && order != null) Part.Loading else book.map { it.inColorsOf(often.value.orEmpty()) }
+        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
-    /** Null until loaded. Waits for the contacts, so a number never turns into a name on screen. */
-    val recents: StateFlow<List<CallDay>?> =
-        combine(log.filterNotNull(), book.filterNotNull(), settings.recentCount, app.clockChanges()) { (calls, sims), book, count, _ ->
-            groupByDay(calls, count, sims, book, ::displayNumber)
-        }.stateIn(scope, SharingStarted.Eagerly, null)
+    val contacts: StateFlow<Part<List<ContactItem>>> =
+        book.map { it.map(ContactBook::items) }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
 
-    /** The people this phone talks with most. Null until loaded, which takes longer only the very first time. */
-    val often: StateFlow<List<Person>?> =
-        combine(oftenCalled.order.filterNotNull(), book.filterNotNull(), oftenCalled::inPlaces)
-            .stateIn(scope, SharingStarted.Eagerly, null)
+    /** Waits for the contacts, so a number never turns into a name on screen. Does without when they cannot be read. */
+    val recents: StateFlow<Part<List<CallDay>>> = run {
+        val wanted = combine(settings.recentCount, hiddenStarts) { count, starts -> count to starts }
+        combine(log, sims, book, wanted, app.clockChanges()) { log, sims, book, (count, starts), _ ->
+            if (log is Part.Ready && book is Part.Loading) return@combine Part.Loading
+            val contacts = book.value ?: ContactBook(emptyList())
+            val hidden = if (book is Part.Ready) starts else emptyList() // Otherwise nobody can tell who is a stranger.
+            log.map { groupByDay(it.withoutStarts(hidden, contacts), count, sims.orEmpty(), contacts, ::displayNumber) }
+        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
+    }
 
     /** Whether the lists are on the screen. */
     val isSeen = MutableStateFlow(false)
@@ -113,22 +171,37 @@ class HomeData(app: EasyCallApp) {
     private val photoChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     init {
+        scope.launch { app.pictures.prepare() }
         scope.launch {
-            recents.first { it != null }
-            often.first { it != null }
+            recents.first { it !is Part.Loading }
+            contacts.first { it !is Part.Loading }
+            often.first { it !is Part.Loading }
             Log.i("EasyCall", "Lists ready ${SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()} ms after process start")
+            val called = recents.value.value.orEmpty().flatMap { it.calls }.map { it.portrait }
+            val people = often.value.value.orEmpty() + contacts.value.value.orEmpty().filterIsInstance<Person>().take(20)
+            app.pictures.prepare(called + people.map { it.portrait })
         }
         scope.launch(Dispatchers.IO) {
-            combine(book.filterNotNull(), photoChanges.onStart { emit(Unit) }) { book, _ -> book }.collect(photos::draw)
+            combine(book, photoChanges.onStart { emit(Unit) }) { book, _ -> book }.collect {
+                // While they load, the pictures drawn before are still the best there is.
+                if (it !is Part.Loading) photos.draw(it.value)
+            }
         }
         scope.launch {
             if (oftenCalled.isCounted) delay(5_000) // Not urgent then. Opening the app comes first.
-            keepCurrent(CallLog.Calls.CONTENT_URI, merge(book, app.clockChanges(), isSeen)) {
-                val contacts = book.value
+            keepCurrent(CallLog.Calls.CONTENT_URI, mayReadCalls, merge(plainBook, app.clockChanges(), isSeen)) {
+                val contacts = plainBook.value.value
                 // Nobody gets another place while the user looks: the finger may already be on its way there.
                 val mayChange = !isSeen.value || !oftenCalled.isCounted
-                if (contacts != null && mayChange) oftenCalled.update(readTalks(resolver), contacts)
+                if (contacts != null && mayChange) oftenCalled.update(contacts) { readTalks(resolver) }
             }.collect()
+        }
+        scope.launch(Dispatchers.IO) {
+            combine(settings.blockRules, settings.secondCallRings, app.clockChanges()) { rules, secondCallRings, _ ->
+                BlockRule.Strangers in rules && secondCallRings
+            }.collect { isUsed ->
+                if (isUsed) strangerCalls.forgetBefore(System.currentTimeMillis()) else strangerCalls.forgetAll()
+            }
         }
     }
 
@@ -139,21 +212,25 @@ class HomeData(app: EasyCallApp) {
 
     /**
      * Whether the user does not want the call that came in [at] that time; [number] is null when the
-     * caller hides it. Not for the main thread: it looks into the phone's contacts and call log.
+     * caller hides it. Not for the main thread: it looks into the phone's contacts and call log, but only
+     * if there is a rule against the number at all. [stop] ends that.
      */
-    fun isUnwanted(number: String?, at: Long): Boolean {
-        if (helpCalls.mayCallBack()) return false
-        val isKnown = number != null && isKnown(number)
-        val rule = ruleAgainst(number, isKnown, settings.blockRules.value, settings.blockedStarts.value)
+    fun isUnwanted(number: String?, at: Long, stop: CancellationSignal): Boolean {
+        val rule = ruleAgainst(number, settings.blockRules.value, settings.blockedStarts.value) ?: return false
+        if (helpCalls.mayCallBack() || (number != null && isKnown(number, stop))) return false
         if (rule == BlockRule.Strangers && number != null && settings.secondCallRings.value) {
             return !strangerCalls.isRepeated(number, at)
         }
-        return rule != null
+        return true
     }
 
-    /** Somebody in the contacts, or whom this phone has called: a taxi, say, that now calls back. */
-    private fun isKnown(number: String) =
-        book.value?.contains(number) == true || mayBeInContacts(resolver, number) || wasCalledLately(resolver, number)
+    /** Somebody in the contacts, or whom this phone has called: a taxi, say, that now calls back. When in doubt, yes. */
+    private fun isKnown(number: String, stop: CancellationSignal): Boolean {
+        if (!app.may(READ_CONTACTS) || !app.may(READ_CALL_LOG)) return true
+        if (plainBook.value.value?.contains(number) == true || mayBeInContacts(resolver, number, stop)) return true
+        val now = System.currentTimeMillis()
+        return mayBeCallingBack(number, readCalledLately(resolver, now, stop), now)
+    }
 
     /**
      * Puts a number into the phone's contacts, under a name that is the number again. From then on it
@@ -170,25 +247,48 @@ class HomeData(app: EasyCallApp) {
         }
     }
 
-    /** Reads again in case something changed unnoticed, such as a SIM that was slow to start. */
+    /** Reads again in case something changed unnoticed, such as what the user allows, or a SIM that was slow to start. */
     fun refresh() {
+        mayReadContacts.value = app.may(READ_CONTACTS)
+        mayReadCalls.value = app.may(READ_CALL_LOG)
+        if (!mayReadCalls.value) scope.launch { _sims.value = readSims(app) }
         refreshes.tryEmit(Unit)
     }
 
-    /** Reads now and after every change, at most four times a second while a sync is running. */
-    private fun <T> keepCurrent(uri: Uri, alsoAfter: Flow<*> = emptyFlow<Unit>(), read: () -> T): Flow<T> =
+    /** Reads as soon as it is [allowed], and then after every change, at most four times a second while a sync is running. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun <T> keepCurrent(
+        uri: Uri,
+        allowed: Flow<Boolean>,
+        alsoAfter: Flow<*> = emptyFlow<Unit>(),
+        read: () -> T,
+    ): Flow<Part<T>> = allowed.distinctUntilChanged().flatMapLatest { isAllowed ->
+        if (!isAllowed) return@flatMapLatest flowOf(Part.NotAllowed)
+        var failures = 0
+        var hasRead = false
         merge(resolver.changes(uri), refreshes, alsoAfter)
             .conflate()
-            .transform {
-                emit(read())
+            .transform<Any?, Part<T>> {
+                emit(Part.Ready(read()))
+                hasRead = true
+                failures = 0
                 delay(250)
             }
-            .retryWhen { error, attempt ->
+            .retryWhen { error, _ ->
                 Log.w("EasyCall", "Could not read $uri, will try again", error)
-                delay(minOf(60_000L, 2_000L shl attempt.toInt().coerceAtMost(5)))
+                if (!hasRead) emit(Part.Failed) // Otherwise what has been read before is better than nothing.
+                delay(minOf(60_000L, 2_000L shl minOf(failures++, 5)))
                 true
             }
             .flowOn(Dispatchers.IO)
+    }
+}
+
+private inline fun <T, R> Part<T>.map(change: (T) -> R): Part<R> = when (this) {
+    is Part.Ready -> Part.Ready(change(value))
+    Part.Loading -> Part.Loading
+    Part.NotAllowed -> Part.NotAllowed
+    Part.Failed -> Part.Failed
 }
 
 /** Emits once when it starts watching, then after each change. */

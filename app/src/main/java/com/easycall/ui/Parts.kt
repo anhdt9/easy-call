@@ -1,26 +1,33 @@
 package com.easycall.ui
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -29,6 +36,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
@@ -39,41 +47,59 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import android.view.HapticFeedbackConstants
+import androidx.compose.ui.unit.sp
 import com.easycall.data.Place
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+
+/** The title of a page. Large letters take less of their size here, so that it stays on one line. */
+@Composable
+fun PageTitle(text: String, modifier: Modifier) = BasicText(
+    text,
+    modifier.semantics { heading() },
+    style = Texts.Title,
+    maxLines = 1,
+    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = Texts.Title.fontSize),
+)
 
 /** The top of a page that lies over another one. */
 @Composable
 fun PageHeader(title: String, onClose: () -> Unit) {
-    val back = LocalGlyphs.current.back
     Row(
-        Modifier.fillMaxWidth().padding(start = 6.dp, end = 26.dp, top = 6.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = Sizes.Margin - 4.dp, end = 20.dp, top = 6.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Spacer(
-            Modifier
-                .size(56.dp)
-                .clickable(interactionSource = null, indication = PressGlow(26.dp), role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = "Quay lại" }
-                .drawBehind { drawCentered(back) }
-        )
-        BasicText(title, Modifier.semantics { heading() }, style = Texts.Title)
+        RoundButton("Quay lại", LocalGlyphs.current.back, onClick = onClose)
+        PageTitle(title, Modifier.weight(1f).padding(start = 8.dp))
     }
 }
 
-/** Grey line above a group: a day, a letter, or the favorites. */
+/** An icon on a small card, 48 dp wide, and touched on 56. */
 @Composable
-fun GroupHeading(text: String, modifier: Modifier = Modifier, icon: ImageBitmap? = null) {
+fun RoundButton(label: String, icon: ImageBitmap, color: Color = Colors.Card, onClick: () -> Unit) = Spacer(
+    Modifier
+        .size(56.dp)
+        .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }
+        .drawBehind {
+            val side = 48.dp.toPx()
+            val corner = Offset((size.width - side) / 2, (size.height - side) / 2)
+            drawRoundRect(color, corner, Size(side, side), CornerRadius(side * CORNER))
+            drawIcon(icon, Colors.Text)
+        }
+)
+
+/** The words above a group: a day, a letter, or the favorites. Closer to what is above if that is only a title. */
+@Composable
+fun GroupHeading(text: String, belowTitle: Boolean = false, icon: ImageBitmap? = null) {
     Row(
-        modifier
+        Modifier
             .fillMaxWidth()
-            .padding(start = Sizes.CardMargin + Sizes.RowInset, top = 14.dp, bottom = 8.dp)
+            .padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin, top = if (belowTitle) 1.dp else 12.dp, bottom = 7.dp)
             .semantics { heading() },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Spacer(Modifier.padding(end = 8.dp).size(20.dp).drawBehind { drawCentered(icon) })
+        if (icon != null) Spacer(Modifier.padding(end = 7.dp).size(18.dp).drawBehind { drawIcon(icon, Colors.Star) })
         BasicText(text, style = Texts.Heading)
     }
 }
@@ -81,7 +107,7 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier, icon: ImageBitmap?
 /** A row of a rounded group. [lineStart] is where the line that parts it from the row above begins. */
 fun Modifier.groupRow(place: Place, lineStart: Dp, color: Color = Colors.Card): Modifier = this
     .fillMaxWidth()
-    .padding(horizontal = Sizes.CardMargin)
+    .padding(horizontal = Sizes.Margin)
     .heightIn(min = Sizes.RowHeight)
     .background(color, groupShapes.getValue(place))
     .drawBehind { if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart) }
@@ -98,55 +124,82 @@ private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
 fun DrawScope.drawTopLine(start: Dp) = drawLine(
     Colors.Line,
     Offset(start.toPx(), 0f),
-    Offset(size.width - Sizes.RowInset.toPx(), 0f),
+    Offset(size.width - 14.dp.toPx(), 0f),
     strokeWidth = 1.dp.toPx(),
 )
 
-/** The green button. Its touch area is the whole end of the row, well beyond the circle. */
+/** The green button. Its touch area is the whole end of the row, well beyond what can be seen of it. */
 @Composable
 fun CallButton(label: String, onClick: () -> Unit) {
-    val glyph = LocalGlyphs.current.call
-    val view = LocalView.current
+    val button = LocalGlyphs.current.callButton
     Spacer(
         Modifier
-            .size(Sizes.RowHeight)
-            .clickable(
-                interactionSource = null,
-                indication = PressGlow(Sizes.CallCircle / 2),
-                role = Role.Button,
-                onClick = {
-                    view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
-                    onClick()
-                },
-            )
+            .size(CallButtonWidth, Sizes.RowHeight)
+            .onCall(onClick)
             .semantics { contentDescription = label }
-            .drawBehind {
-                drawCircle(Colors.Call, radius = Sizes.CallCircle.toPx() / 2)
-                drawCentered(glyph)
-            }
+            .drawBehind { drawCentered(button) }
     )
 }
 
-/** Full-width green button for the main action of a page. */
+/** Where there is nobody to call back. */
+@Composable
+fun NoCallButton() = Spacer(Modifier.width(CallButtonWidth))
+
+private val CallButtonWidth = Sizes.CallButton + Sizes.Inset * 2
+
+/** A touch that calls. It can be felt, because the phone may take a moment to show the call. */
+@Composable
+fun Modifier.onCall(onClick: () -> Unit): Modifier {
+    val view = LocalView.current
+    return clickable(interactionSource = null, indication = Springy, role = Role.Button) {
+        view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        onClick()
+    }
+}
+
+/** Full-width button for the main action of a page. Not green, because that means calling. */
 @Composable
 fun WideButton(text: String, onClick: () -> Unit) {
     BasicText(
         text,
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(30.dp))
-            .clickable(role = Role.Button, onClick = onClick)
-            .background(Colors.Call)
-            .padding(vertical = 17.dp),
+            .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
+            .blend(Colors.Accent, corner = 22.dp)
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         style = Texts.Button,
     )
 }
 
-fun DrawScope.drawCentered(image: ImageBitmap, alpha: Float = 1f) =
-    drawImage(image, Offset((size.width - image.width) / 2, (size.height - image.height) / 2), alpha)
+/** What there is to say in the place of a list, with a button if the user can do something about it. */
+@Composable
+fun Notice(text: String, button: String? = null, onClick: () -> Unit = {}) {
+    Column(
+        Modifier
+            .padding(horizontal = Sizes.Margin)
+            .fillMaxWidth()
+            .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        BasicText(text, style = Texts.Body)
+        if (button != null) WideButton(button, onClick)
+    }
+}
 
-/** Fades a scrolling card into the background where more content is hidden. Values run from 0 to 1. */
-fun Modifier.fadeEdges(top: () -> Float = { 0f }, bottom: () -> Float = { 0f }): Modifier = drawWithCache {
+/** A surface in the colors of [blend]. */
+fun Modifier.blend(blend: Blend, corner: Dp): Modifier = drawWithCache {
+    val brush = blend.brush(size)
+    val radius = CornerRadius(corner.toPx())
+    onDrawBehind { drawRoundRect(brush, cornerRadius = radius) }
+}
+
+/** The pixels of a list that are hidden above what is in sight, and below it. Where they cannot be counted: very many. */
+val LazyListState.above: Int get() = if (firstVisibleItemIndex > 0) Int.MAX_VALUE else firstVisibleItemScrollOffset
+val LazyListState.below: Int get() = if (canScrollForward) Int.MAX_VALUE else 0
+
+/** Lets what scrolls fade into the background where it goes on, [above] and [below] being the pixels hidden there. */
+fun Modifier.fadeEdges(above: () -> Int = { 0 }, below: () -> Int = { 0 }): Modifier = drawWithCache {
     val height = 28.dp.toPx()
     val area = Size(size.width, height)
     val clear = Colors.Background.copy(alpha = 0f)
@@ -154,38 +207,47 @@ fun Modifier.fadeEdges(top: () -> Float = { 0f }, bottom: () -> Float = { 0f }):
     val toBottom = Brush.verticalGradient(listOf(clear, Colors.Background), 0f, height)
     onDrawWithContent {
         drawContent()
-        drawRect(fromTop, size = area, alpha = top().coerceIn(0f, 1f))
+        drawRect(fromTop, size = area, alpha = (above() / height).coerceIn(0f, 1f))
         translate(top = size.height - height) {
-            drawRect(toBottom, size = area, alpha = bottom().coerceIn(0f, 1f))
+            drawRect(toBottom, size = area, alpha = (below() / height).coerceIn(0f, 1f))
         }
     }
 }
 
-/** Marks a round button while it is held down. */
-data class PressGlow(private val radius: Dp) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        PressGlowNode(interactionSource, radius)
+/** What is touched gives way a little and then springs back. Only drawn that way: nothing has to be laid out again. */
+object Springy : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = SpringyNode(interactionSource)
+    override fun hashCode() = 1
+    override fun equals(other: Any?) = other === this
 }
 
-private class PressGlowNode(
-    private val source: InteractionSource,
-    private val radius: Dp,
-) : Modifier.Node(), DrawModifierNode {
-    private val glow = Animatable(0f)
+private class SpringyNode(private val source: InteractionSource) : Modifier.Node(), DrawModifierNode {
+    private val depth = Animatable(0f)
+    private var moving: Job? = null
 
     override fun onAttach() {
         coroutineScope.launch {
-            source.interactions.collectLatest {
+            source.interactions.collect {
                 when (it) {
-                    is PressInteraction.Press -> glow.animateTo(1f, tween(60))
-                    is PressInteraction.Release, is PressInteraction.Cancel -> glow.animateTo(0f, tween(300))
+                    is PressInteraction.Press -> move { depth.animateTo(1f, tween(70)) }
+                    is PressInteraction.Release, is PressInteraction.Cancel -> {
+                        val down = moving
+                        moving = coroutineScope.launch {
+                            down?.join() // Even the quickest tap can be seen.
+                            depth.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 600f))
+                        }
+                    }
                 }
             }
         }
     }
 
+    private fun move(how: suspend () -> Unit) {
+        moving?.cancel()
+        moving = coroutineScope.launch { how() }
+    }
+
     override fun ContentDrawScope.draw() {
-        drawContent()
-        if (glow.value > 0f) drawCircle(Colors.Glow, radius.toPx(), alpha = glow.value)
+        if (depth.value == 0f) drawContent() else scale(1 - 0.09f * depth.value) { this@draw.drawContent() }
     }
 }

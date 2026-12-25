@@ -17,13 +17,13 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.telephony.SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX
+import android.telephony.TelephonyManager.ACTION_PHONE_STATE_CHANGED
 import android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER
 import android.telephony.TelephonyManager.EXTRA_STATE
-import android.telephony.TelephonyManager.EXTRA_STATE_IDLE
-import android.telephony.TelephonyManager.EXTRA_STATE_OFFHOOK
-import android.telephony.TelephonyManager.EXTRA_STATE_RINGING
 import android.util.Log
 import com.easycall.data.HelpCalls
+import com.easycall.data.staysReady
 
 /**
  * Does nothing but exist. A foreground service is the highest priority Android gives an app that is
@@ -34,7 +34,8 @@ import com.easycall.data.HelpCalls
  * - a restart of the phone, an update of the app, any phone call: [StartReceiver];
  * - "Stop" in Android's list of active apps, or a maker's cleaner: the alarms, which outlive the app.
  *
- * Only "Force stop" is final. Android then keeps the app off until somebody opens it.
+ * "Force stop" is final: Android then keeps the app off until somebody opens it. And so is the switch for it
+ * in the app's own settings, see [staysReady].
  */
 class ReadyService : Service() {
     private val handler = Handler(Looper.getMainLooper())
@@ -71,8 +72,8 @@ class ReadyService : Service() {
             stopSelf() // The alarm set in onCreate has more say.
             return START_NOT_STICKY
         }
-        if (!hasPermissions()) {
-            stopSelf()
+        if (!isWanted()) {
+            stop(this)
             return START_NOT_STICKY
         }
         return START_STICKY
@@ -102,10 +103,11 @@ class ReadyService : Service() {
         @SuppressLint("StaticFieldLeak") // Cleared when the service ends.
         private var instance: ReadyService? = null
 
+        /** Every way to start it leads through here. */
         fun start(context: Context) {
             // Asks Android, because it can take the priority away from a service that keeps running.
             val hasPriority = (instance?.foregroundServiceType ?: 0) != 0
-            if (hasPriority || !context.hasPermissions()) return
+            if (hasPriority || !context.isWanted()) return
             try {
                 context.startForegroundService(Intent(context, ReadyService::class.java))
             } catch (refused: IllegalStateException) {
@@ -113,6 +115,13 @@ class ReadyService : Service() {
                 context.wakeInTenSeconds()
             }
         }
+
+        fun stop(context: Context) {
+            context.stopService(Intent(context, ReadyService::class.java))
+            for (id in 1..2) context.alarms.cancel(context.wakeUpCall(id))
+        }
+
+        private fun Context.isWanted() = staysReady && hasSomethingToShow()
     }
 }
 
@@ -121,17 +130,13 @@ class StartReceiver : BroadcastReceiver() {
     @Suppress("DEPRECATION") // EXTRA_INCOMING_NUMBER: what replaced it only works for the phone's main calling app.
     override fun onReceive(context: Context, intent: Intent) {
         ReadyService.start(context)
-        when (intent.getStringExtra(EXTRA_STATE)) {
-            EXTRA_STATE_RINGING -> isIncoming = true
-            EXTRA_STATE_IDLE -> isIncoming = false
+        if (intent.action != ACTION_PHONE_STATE_CHANGED) return
+        HelpCalls(context).onState(
+            sim = intent.getIntExtra(EXTRA_SUBSCRIPTION_INDEX, -1),
+            state = intent.getStringExtra(EXTRA_STATE),
             // Despite its name this is also the number that was dialled, in whichever app.
-            EXTRA_STATE_OFFHOOK -> if (!isIncoming) intent.getStringExtra(EXTRA_INCOMING_NUMBER)?.let(HelpCalls(context)::onCalled)
-        }
-    }
-
-    private companion object {
-        /** Whether the call under way came in. A caller who pretends to be the police must not end the blocking. */
-        var isIncoming = false
+            number = intent.getStringExtra(EXTRA_INCOMING_NUMBER),
+        )
     }
 }
 

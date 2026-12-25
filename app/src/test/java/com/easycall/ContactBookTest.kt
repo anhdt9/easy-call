@@ -1,12 +1,14 @@
 package com.easycall
 
+import com.easycall.data.ContactBook
 import com.easycall.data.ContactItem.Heading
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.Kept
+import com.easycall.data.Photo
 import com.easycall.data.Place
+import com.easycall.data.Portrait
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
-import com.easycall.data.initialsOf
 import com.easycall.data.realName
 import com.easycall.data.sectionOf
 import org.junit.Assert.assertEquals
@@ -17,8 +19,8 @@ import org.junit.Test
 class ContactBookTest {
     private var nextId = 1L
 
-    private fun contact(name: String?, number: String, starred: Boolean = false, photo: String? = null) =
-        StoredNumber(nextId++, name, number, starred, photo)
+    private fun contact(name: String?, number: String, starred: Boolean = false, photo: Photo? = null, of: String? = null) =
+        StoredNumber(nextId++, name, number, starred, photo, of)
 
     private fun book(vararg stored: StoredNumber) = buildContactBook(stored.toList()) { it }
 
@@ -59,7 +61,7 @@ class ContactBookTest {
         val nameless = items.last() as Person
         assertEquals("0912345678", nameless.title)
         assertNull(nameless.subtitle)
-        assertNull(nameless.initials)
+        assertEquals(Portrait(), nameless.portrait)
         assertEquals(Heading("#"), items[items.size - 2])
     }
 
@@ -74,11 +76,11 @@ class ContactBookTest {
         val people = book(
             contact("Mẹ", "0912 345 678"),
             contact("mẹ", "+84912345678", starred = true),
-            contact("Mẹ", "0912345678", photo = "content://photo"),
+            contact("Mẹ", "0912345678", photo = Photo("content://photo", version = 7)),
         ).items
         assertEquals(Heading("Yêu thích", isFavorites = true), people[0])
         assertEquals(2, people.size)
-        assertEquals("content://photo", (people[1] as Person).photoUri)
+        assertEquals(Photo("content://photo", version = 7), (people[1] as Person).portrait.photo)
     }
 
     @Test
@@ -101,26 +103,65 @@ class ContactBookTest {
         assertNull(book.nameOf("0912345679"))
     }
 
-    private fun numberOf(name: String, number: String, vararg stored: StoredNumber) = book(*stored).find(Kept(name, number))?.number
+    /** The number that a touch calls for the one who was [kept], or why it calls nobody. */
+    private fun ContactBook.called(kept: Kept) = find(kept)?.number ?: if (isUnclear(kept)) "unclear" else "gone"
+
+    private val lanA = Kept("Lan", "0901", row = 11, contact = "A")
+
+    private fun stored(row: Long, of: String, name: String, number: String) = StoredNumber(row, name, number, contact = of)
 
     @Test
-    fun `the number that was kept stays, also of somebody with two`() {
-        assertEquals("0902", numberOf("Mẹ", "0902", contact("Mẹ", "0901"), contact("Mẹ", "0902"), contact("Lan", "0903")))
-        assertEquals("+84912345678", numberOf("Mẹ", "0912 345 678", contact("Mẹ", "0901"), contact("Mẹ", "+84912345678")))
+    fun `of two people with one name only the chosen one is called`() {
+        val a = stored(11, "A", "Lan", "0901")
+        val b = stored(12, "B", "Lan", "0902")
+        assertEquals("0901", book(b, a).called(lanA))
+        assertEquals("a new number", "0909", book(b, a.copy(number = "0909")).called(lanA))
+        assertEquals("a new name", "0901", book(b, a.copy(name = "Lan Q7")).called(lanA))
+        assertEquals("deleted", "unclear", book(b).called(lanA))
+        assertEquals("even if B has that name alone", "unclear", book(b.copy(name = "LAN")).called(lanA))
+        assertEquals("gone", book(b.copy(name = "Lan B")).called(lanA))
     }
 
     @Test
-    fun `a new number is found by the name, a new name by the number`() {
-        assertEquals("0909", numberOf("Mẹ", "0901", contact("Lan", "0902"), contact("Mẹ", "0909")))
-        assertEquals("Mẹ yêu", book(contact("Lan", "0902"), contact("Mẹ yêu", "0901")).find(Kept("Mẹ", "0901"))?.title)
-        // Her old number went to somebody else.
-        assertEquals("0909", numberOf("Mẹ", "0901", contact("Quán cơm", "0901"), contact("Mẹ", "0909")))
+    fun `both have the same number, as on a phone at home`() {
+        val book = book(stored(12, "B", "Lan", "0901"), stored(11, "A", "Mẹ", "0901"))
+        assertEquals("Mẹ", book.find(lanA)?.title)
+        assertEquals("Lan", book.find(lanA.copy(contact = "B"))?.title)
     }
 
     @Test
-    fun `somebody who is gone is not mixed up with others`() {
-        assertNull(numberOf("Mẹ", "0901", contact("Lan", "0902")))
-        assertNull(numberOf("Mẹ", "0901"))
+    fun `of somebody with several numbers the chosen one is called, also after it was changed`() {
+        val home = stored(10, "A", "Lan", "0801")
+        val mobile = stored(11, "A", "Lan", "0901")
+        assertEquals("0901", book(home, mobile).called(lanA))
+        assertEquals("0909", book(home, mobile.copy(number = "0909")).called(lanA))
+        assertEquals("another one is left", "0801", book(home).called(lanA))
+        assertEquals("which of the two?", "unclear", book(home, mobile.copy(id = 13, number = "0808")).called(lanA))
+    }
+
+    @Test
+    fun `after a sync has changed all keys the number still tells who it is`() {
+        val synced = stored(31, "A2", "Lan", "+84912345678")
+        assertEquals("+84912345678", book(stored(32, "B2", "Lan", "0902"), synced).called(lanA.copy(number = "0912 345 678")))
+        assertEquals("Lan Q7", book(synced.copy(name = "Lan Q7")).find(lanA.copy(number = "0912345678"))?.title)
+    }
+
+    @Test
+    fun `whom an older version kept is found by the number, never by the name alone`() {
+        fun old(name: String, number: String) = Kept.from("$number\n$name")
+        val book = book(contact("Mẹ", "0901"), contact("Mẹ", "+84912345678"), contact("Lan", "0903"))
+        assertEquals("+84912345678", book.called(old("Mẹ", "0912 345 678")))
+        assertEquals("Mẹ", book.find(old("Mẹ yêu", "0901"))?.title)
+        assertEquals("unclear", book.called(old("Lan", "0909")))
+        assertEquals("gone", book.called(old("Hoa", "0909")))
+        assertEquals("gone", book().called(old("Mẹ", "0901")))
+    }
+
+    @Test
+    fun `two people of one name have an identity each, all numbers of one have the same`() {
+        val people = book(stored(1, "A", "Lan", "0901"), stored(2, "A", "Lan", "0902"), stored(3, "B", "Lan", "0903"))
+            .items.filterIsInstance<Person>().associate { it.number to it.identity }
+        assertEquals(mapOf("0901" to "A", "0902" to "A", "0903" to "B"), people)
     }
 
     @Test
@@ -135,15 +176,6 @@ class ContactBookTest {
 
     @Test
     fun `an empty phone gives an empty list`() = assertTrue(book().items.isEmpty())
-
-    @Test
-    fun initials() {
-        assertEquals("BT", initialsOf("Bố Tuấn"))
-        assertEquals("AQ", initialsOf("A Chở Đồ Quê"))
-        assertEquals("F", initialsOf("Father"))
-        assertEquals("ĐZ", initialsOf("đào  (zalo)"))
-        assertNull(initialsOf("❤️"))
-    }
 
     @Test
     fun sections() {

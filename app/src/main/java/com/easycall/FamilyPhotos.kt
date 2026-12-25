@@ -3,6 +3,7 @@ package com.easycall
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetManager.EXTRA_APPWIDGET_ID
+import android.appwidget.AppWidgetManager.INVALID_APPWIDGET_ID
 import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT
 import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH
 import android.content.ComponentName
@@ -15,25 +16,31 @@ import android.graphics.Color
 import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Shader.TileMode.CLAMP
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.Log
 import android.widget.RemoteViews
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.easycall.data.ContactBook
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.Kept
+import com.easycall.data.Portrait
+import com.easycall.data.someMayBeMissing
+import com.easycall.ui.CORNER
 import com.easycall.ui.LINE
-import com.easycall.ui.avatarColors
 import com.easycall.ui.fitName
 import com.easycall.ui.readPhoto
+import com.easycall.ui.vivid
 import com.easycall.ui.widthsIn
-import androidx.compose.ui.graphics.Color as ComposeColor
 
 /** Draws every [FamilyWidget] and remembers whom each of them is for. */
 class FamilyPhotos(private val context: Context) {
@@ -44,33 +51,54 @@ class FamilyPhotos(private val context: Context) {
     /** What each widget shows by now. */
     private val drawn = HashMap<Int, Tile>()
 
-    @Volatile
-    private var waiting: Waiting? = null
-
-    private class Waiting(val person: Person, val widgetsBefore: IntArray)
-
-    /** [person] is null when nobody has been picked. */
-    private data class Tile(val person: Shown?, val mayReadContacts: Boolean, val width: Int, val height: Int)
-
-    private data class Shown(
-        val name: String,
-        val number: String,
-        val initials: String?,
-        val colorSeed: Int,
-        val photoUri: String?,
+    /** [person] is null when nobody has been picked, or, if it [isUnclear], when somebody has to be picked again. */
+    private data class Tile(
+        val person: Shown?,
+        val isUnclear: Boolean,
+        val mayReadContacts: Boolean,
+        val width: Int,
+        val height: Int,
     )
 
-    fun put(person: Person, widget: Int) {
-        waiting = null
-        prefs.edit().putString(widget.toString(), Kept(person).toString()).apply()
-    }
+    private data class Shown(val name: String, val number: String, val portrait: Portrait)
 
-    /** For the widget that the home screen is about to make. */
-    fun putIntoNext(person: Person) {
-        waiting = Waiting(person, widgets)
-    }
+    fun put(person: Person, widget: Int) = put(Kept(person), widget)
+
+    private fun put(kept: Kept, widget: Int) = prefs.edit().putString(widget.toString(), kept.toString()).apply()
+
+    private fun whoIsOn(widget: Int): Kept? = prefs.getString(widget.toString(), null)?.let(Kept::from)
 
     fun forget(widgets: IntArray) = prefs.edit().apply { for (widget in widgets) remove(widget.toString()) }.apply()
+
+    /**
+     * Asks the phone's home screen for a new widget with [person] on it. False when it does not take one that
+     * way. Its answer, see [onPlaced], brings along whom it is for: the user may say no, or ask for two at once.
+     */
+    fun askFor(person: Person): Boolean {
+        if (manager?.isRequestPinAppWidgetSupported != true) return false
+        val provider = ComponentName(context, FamilyWidget::class.java)
+        val answer = Intent(FamilyWidget.ACTION_PLACED).setComponent(provider)
+            .putExtra(WHO, Kept(person).toString())
+            .putExtra(ASKED_AT, SystemClock.elapsedRealtime())
+            .putExtra(WIDGETS_BEFORE, widgets)
+        // Android writes the number of the widget into it, which it may only do if the intent is mutable.
+        val mutable = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+        val question = SystemClock.elapsedRealtime().toInt() // Each one gets an answer of its own.
+        val callback = PendingIntent.getBroadcast(context, question, answer, PendingIntent.FLAG_ONE_SHOT or mutable)
+        return manager.requestPinAppWidget(provider, null, callback)
+    }
+
+    /** The [answer] to [askFor]. Leaves the widget without a person when there is any doubt: then it asks for one itself. */
+    fun onPlaced(answer: Intent) {
+        val who = answer.getStringExtra(WHO) ?: return
+        val waited = SystemClock.elapsedRealtime() - answer.getLongExtra(ASKED_AT, 0)
+        if (waited !in 0..LONGEST_ANSWER_MS) return
+        val named = answer.getIntExtra(EXTRA_APPWIDGET_ID, INVALID_APPWIDGET_ID)
+        val before = answer.getIntArrayExtra(WIDGETS_BEFORE) ?: IntArray(0)
+        val fresh = widgets.filter { it !in before && whoIsOn(it) == null }
+        val widget = fresh.find { it == named } ?: fresh.singleOrNull().takeIf { named == INVALID_APPWIDGET_ID } ?: return
+        put(Kept.from(who), widget)
+    }
 
     /** Brings all of them up to date. [contacts] is null while the app may not read them. */
     fun draw(contacts: ContactBook?) {
@@ -85,8 +113,12 @@ class FamilyPhotos(private val context: Context) {
 
     private fun draw(widget: Int, contacts: ContactBook?) {
         val options = manager!!.getAppWidgetOptions(widget)
+        val kept = whoIsOn(widget)
+        // Right after the phone was switched on some contacts are still missing. Nobody has to be picked again for that.
+        val isUnclear = kept != null && contacts?.isUnclear(kept) == true && !someMayBeMissing()
         val tile = Tile(
-            contacts?.let { personOf(widget, it) },
+            kept?.takeUnless { isUnclear }?.let { shown(widget, it, contacts) },
+            isUnclear,
             contacts != null,
             // Upright, a widget has the smallest of its widths and the largest of its heights.
             options.getInt(OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: 80,
@@ -95,6 +127,7 @@ class FamilyPhotos(private val context: Context) {
         if (drawn[widget] == tile) return
         val name = when {
             tile.person != null -> tile.person.name
+            tile.isUnclear -> "Chọn lại"
             tile.mayReadContacts -> "Chọn người"
             else -> "Mở Easy Call"
         }
@@ -118,16 +151,15 @@ class FamilyPhotos(private val context: Context) {
         drawn[widget] = tile
     }
 
-    /** As the contacts have it now, which may be a new name, number or photo. */
-    private fun personOf(widget: Int, contacts: ContactBook): Shown? {
-        waiting?.let { if (widget !in it.widgetsBefore) put(it.person, widget) }
-        val kept = prefs.getString(widget.toString(), null)?.let(Kept::from) ?: return null
-        val person = contacts.find(kept) ?: kept.asPerson()
-        if (Kept(person) != kept) put(person, widget)
-        return Shown(person.title, person.number, person.initials, person.colorSeed, person.photoUri)
+    /** As the contacts have it now, which may be a new name, number or photo, or else as it was. */
+    private fun shown(widget: Int, kept: Kept, contacts: ContactBook?): Shown {
+        val found = contacts?.find(kept)
+        if (found != null && Kept(found) != kept) put(found, widget)
+        val person = found ?: kept.asPerson()
+        return Shown(person.title, person.number, person.portrait)
     }
 
-    /** Like the icon of an app: a round photo with the [name] below, as large as the widget allows. */
+    /** Like the icon of an app: a picture with the [name] below, as large as the widget allows. */
     private fun picture(tile: Tile, name: String): Bitmap {
         val dp = context.resources.displayMetrics.density
         val label = labelFor(name, tile.width, tile.height, widthsIn(Typeface.DEFAULT_BOLD))
@@ -136,7 +168,7 @@ class FamilyPhotos(private val context: Context) {
         val canvas = Canvas(picture)
 
         canvas.translate(0f, label.iconTop(icon, tile.height) * dp)
-        canvas.withTranslation((tile.width - icon) / 2 * dp) { drawIcon(tile.person, (icon * dp).toInt()) }
+        canvas.withTranslation((tile.width - icon) / 2 * dp) { drawIcon(tile.person?.portrait, (icon * dp).toInt()) }
 
         val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.DEFAULT_BOLD
@@ -155,41 +187,55 @@ class FamilyPhotos(private val context: Context) {
         return picture
     }
 
-    /** The photo, or the initials as in the app, with the green sign for calling at the edge. */
-    private fun Canvas.drawIcon(person: Shown?, size: Int) {
-        val center = size / 2f
-        val radius = size * 30f / 64
-        val photo = person?.photoUri?.let { uri ->
-            context.contentResolver.readPhoto(uri, (2 * radius).toInt()) {
+    /** The photo, the drawn face or the initials on a tile as in the app, with the sign for calling in the corner. */
+    private fun Canvas.drawIcon(portrait: Portrait?, size: Int) {
+        if (portrait == null || portrait == Portrait()) return drawIcon(R.drawable.widget_someone, 0, size)
+        val side = size.toFloat()
+        val corner = side * CORNER
+        val photo = portrait.photo?.uri?.let { uri ->
+            context.contentResolver.readPhoto(uri, size, size) {
                 it.allocator = ImageDecoder.ALLOCATOR_SOFTWARE // The only kind that this canvas can draw.
             }
         }
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-        if (photo != null) {
-            withTranslation(center - radius, center - radius) {
-                fill.shader = BitmapShader(photo, CLAMP, CLAMP)
-                drawCircle(radius, radius, radius, fill)
+        val blend = vivid[portrait.color.mod(vivid.size)]
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = if (photo != null) {
+                BitmapShader(photo, CLAMP, CLAMP)
+            } else {
+                LinearGradient(side * 0.1f, 0f, side * 0.9f, side, blend.bright.toArgb(), blend.deep.toArgb(), CLAMP)
             }
-        } else if (person?.initials != null) {
-            val (from, to) = avatarColors[person.colorSeed.mod(avatarColors.size)]
-            fun darker(color: ComposeColor) = lerp(ComposeColor.Black, color, 0.8f).toArgb() // White stands out more.
-            fill.shader = LinearGradient(0f, 0f, size.toFloat(), size.toFloat(), darker(from), darker(to), CLAMP)
-            drawCircle(center, center, radius, fill)
+        }
+        drawRoundRect(0f, 0f, side, side, corner, corner, fill)
+        if (photo == null && portrait.face != null) {
+            withClip(Path().apply { addRoundRect(0f, 0f, side, side, corner, corner, Path.Direction.CW) }) {
+                drawCircle(side * 0.42f, side * 0.86f, side * 0.5f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x29FFFFFF })
+                drawBitmap(context.pictures.face(portrait.face, size).asAndroidBitmap(), -side * 0.05f, side * 0.03f, null)
+            }
+        } else if (photo == null && portrait.initials != null) {
             val letters = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
+                typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.CENTER
-                textSize = radius * 0.86f
+                textSize = side * 0.38f
             }
-            drawText(person.initials, center, center - (letters.ascent() + letters.descent()) / 2, letters)
-        } else {
-            return drawIcon(R.drawable.widget_someone, 0, size)
+            // A little up and to the left, out of the way of the sign.
+            drawText(portrait.initials, side * 0.46f, side * 0.45f - (letters.ascent() + letters.descent()) / 2, letters)
         }
-        drawIcon(R.drawable.widget_call, size * 42 / 64, size)
+        drawIcon(R.drawable.widget_call, size * 38 / 64, size * 61 / 64)
     }
 
     private fun Canvas.drawIcon(id: Int, from: Int, to: Int) = context.getDrawable(id)!!.run {
         setBounds(from, from, to, to)
         draw(this@drawIcon)
+    }
+
+    private companion object {
+        const val WHO = "who"
+        const val ASKED_AT = "asked_at"
+        const val WIDGETS_BEFORE = "widgets_before"
+
+        /** Nobody looks longer than that at the question of the home screen. */
+        const val LONGEST_ANSWER_MS = 10 * 60_000L
     }
 }
 

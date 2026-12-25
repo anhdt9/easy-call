@@ -1,6 +1,8 @@
 package com.easycall
 
 import com.easycall.data.ContactBook
+import com.easycall.data.ContactItem.Person
+import com.easycall.data.Face
 import com.easycall.data.Kept
 import com.easycall.data.OftenCalled
 import com.easycall.data.StoredNumber
@@ -20,8 +22,9 @@ class OftenCalledTest {
     private val father = "Bố" to "0900000002"
     private val lan = "Lan" to "0900000003"
 
+    /** The numbers of one name belong to one contact here. */
     private fun contacts(vararg people: Pair<String?, String>): ContactBook =
-        buildContactBook(people.mapIndexed { i, (name, number) -> StoredNumber(i + 1L, name, number) }) { it }
+        buildContactBook(people.mapIndexed { i, (name, number) -> StoredNumber(i + 1L, name, number, contact = name?.lowercase()) }) { it }
 
     /** Calls to that number, each a day apart, the newest that many [daysAgo]. */
     private fun calls(number: String, times: Int, daysAgo: Int = 1) = List(times) { Talk(number, now - (daysAgo + it) * day) }
@@ -55,6 +58,20 @@ class OftenCalledTest {
         val contacts = contacts(mother, "mẹ" to "0900000011", father)
         val people = ranking(contacts, calls("0900000001", 2), calls("0900000011", 3), calls("0900000002", 4))
         assertEquals(listOf("0900000011", "0900000002"), people.map { it.number })
+    }
+
+    @Test
+    fun `two people of one name are two people, and keep their places`() {
+        val both = listOf("0900000001", "0900000002")
+        fun book(vararg numbers: String) =
+            buildContactBook(numbers.map { StoredNumber(it.toLong(), "Lan", it, contact = "contact $it") }) { it }
+        val people = ranking(book("0900000002", "0900000001"), calls("0900000001", 5), calls("0900000002", 2))
+        assertEquals(both, people.map { it.number })
+
+        val order = people.map(::Kept)
+        assertEquals(both, OftenCalled.inPlaces(order, book("0900000002", "0900000001"), false).map { it.number })
+        assertEquals("the first one is gone", listOf("0900000002"), OftenCalled.inPlaces(order, book("0900000002"), false).map { it.number })
+        assertEquals(order, OftenCalled.withNewcomers(order, people, book("0900000001", "0900000002")))
     }
 
     @Test
@@ -100,13 +117,15 @@ class OftenCalledTest {
     fun `right after the phone was switched on nobody is taken for gone`() {
         val people = OftenCalled.inPlaces(order(mother, lan), contacts(lan), someMayBeMissing = true)
         assertEquals(listOf("Mẹ", "Lan"), people.map { it.title })
-        assertEquals(listOf("0900000001", "0900 000 001", "M"), people[0].run { listOf(number, subtitle, initials) })
+        assertEquals(listOf("0900000001", "0900 000 001", Face.Mother), people[0].run { listOf(number, subtitle, portrait.face) })
     }
 
     @Test
     fun `a new name or number keeps its place`() {
+        val before = contacts(mother, father, lan).items.filterIsInstance<Person>().associateBy { it.title }
+        val order = listOf("Mẹ", "Bố", "Lan").map { Kept(before.getValue(it)) }
         val changed = contacts("Mẹ yêu" to "0900000001", "Bố" to "0900000022", lan)
-        assertEquals(listOf("Mẹ yêu", "Bố", "Lan"), shown(order(mother, father, lan), changed))
+        assertEquals(listOf("Mẹ yêu", "Bố", "Lan"), shown(order, changed))
     }
 
     @Test
@@ -114,12 +133,18 @@ class OftenCalledTest {
         val contacts = contacts("Mẹ yêu" to "0900000001", father, lan, "bố" to "0900000022")
         val ranking = ranking(contacts, calls("0900000003", 9), calls("0900000022", 8), calls("0900000001", 7))
         val order = OftenCalled.withNewcomers(order(father, mother), ranking, contacts)
-        assertEquals(order(father, mother, lan), order)
+        assertEquals(listOf(father, "Mẹ yêu" to "0900000001", lan), order.map { it.name to it.number })
+        assertEquals("all contacts are known by now", listOf("bố", "mẹ yêu", "lan"), order.map { it.contact })
         assertEquals(order, OftenCalled.withNewcomers(order, ranking, contacts))
     }
 
     @Test
     fun `what is kept of a person can be read again`() {
-        for (person in order(mother, "Lan\nHàng xóm" to "+84 900 000 003", "" to "113")) assertEquals(person, Kept.from(person.toString()))
+        for (person in order(mother, "Lan\nHàng xóm" to "+84 900 000 003", "" to "113")) {
+            assertEquals(person, Kept.from(person.toString()))
+            val inContacts = person.copy(row = 42, contact = "1420i7.3789r12-3F")
+            assertEquals(inContacts, Kept.from(inContacts.toString()))
+        }
+        assertEquals("from version 1.6", Kept("Mẹ", "0901", row = 0, contact = null), Kept.from("0901\nMẹ"))
     }
 }

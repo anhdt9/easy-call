@@ -1,107 +1,164 @@
 package com.easycall.ui
 
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Matrix
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.PaintingStyle
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.unit.IntSize
 import com.easycall.data.CallKind
 
 /**
- * Every icon, drawn once at its final size and in the colors of the current [Look], and then shared by
- * all rows. Scrolling only ever puts ready-made pictures on screen.
+ * Every icon, drawn once at its final size and then shared by all rows. Scrolling only ever puts ready-made
+ * pictures on screen. They are white: [drawIcon] gives them their color.
  */
 @Immutable
 class Glyphs(density: Density) {
+    /** Pixels per dp: the size they have been drawn in. */
+    val scale = density.density
+
     private val kinds: Map<CallKind, ImageBitmap> = density.run {
         mapOf(
-            CallKind.Incoming to line("M18.5,5.5L6,18M15.5,18H6V8.5", Colors.Arrow),
-            CallKind.Outgoing to line("M5.5,18.5L18,6M8.5,6H18V15.5", Colors.Outgoing),
-            CallKind.Missed to line("M4,14V7.5H10.5M4,7.5L12,15.5L20.5,7", Colors.Alert),
-            CallKind.Rejected to solid(HANG_UP, 28.dp, Colors.Rejected),
-            CallKind.Blocked to
-                line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6.2,6.2L17.8,17.8", Colors.Alert),
-            CallKind.Voicemail to solid(VOICEMAIL, 28.dp, Colors.Arrow),
-            CallKind.AnsweredElsewhere to solid(DEVICES, 28.dp, Colors.Arrow),
-            CallKind.Unknown to solid(HANDSET, 26.dp, Colors.Arrow),
+            CallKind.Incoming to line("M18,6L6.5,17.5M15.5,18H6V8.5", 17.dp, 3.2f),
+            CallKind.Outgoing to line("M6,18L17.5,6.5M8.5,6H18V15.5", 17.dp, 3.2f),
+            CallKind.Missed to line("M3.5,14V7H10.5M4,7.5L12,15.5L20.5,7", 18.dp, 3f),
+            CallKind.Rejected to solid(HANG_UP, 20.dp),
+            CallKind.Blocked to line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6.2,6.2L17.8,17.8", 18.dp, 3f),
+            CallKind.Voicemail to solid(VOICEMAIL, 20.dp),
+            CallKind.AnsweredElsewhere to solid(DEVICES, 18.dp),
+            CallKind.Unknown to solid(HANDSET, 16.dp),
         )
     }
 
-    val call = density.solid(HANDSET, 28.dp, Color.White)
-    val settings = density.solid(GEAR, 28.dp, Colors.Text)
-    val back = density.line("M15,5L8,12L15,19", Colors.Text)
-    val remove = density.line("M7.5,7.5L16.5,16.5M16.5,7.5L7.5,16.5", Colors.Dim)
-    val hide = density.line("M3,9.9L12,14.1L21,9.9", Colors.Text)
-    val delete = density.line("M8,5.5H21V18.5H8L2.5,12zM11.5,9.5L16.5,14.5M16.5,9.5L11.5,14.5", Colors.Text)
+    /** The green button at the end of a row, all of it. */
+    val callButton = density.picture(Sizes.CallButton) {
+        drawRoundRect(Colors.Call.brush(size), cornerRadius = CornerRadius(size.width * CORNER))
+        icon(HANDSET, 26.dp)
+    }
+    val largeCall = density.solid(HANDSET, 32.dp)
+    val smallCall = density.solid(HANDSET, 17.dp)
+    val settings = density.solid(GEAR, 25.dp)
+    val back = density.line("M15,5L8,12L15,19", 27.dp, 2.8f)
+    val remove = density.line("M7,7L17,17M17,7L7,17", 22.dp, 3f)
+    val hide = density.line("M3,9.6L12,14.4L21,9.6", 30.dp, 2.9f)
+    val delete = density.line("M8,5.5H21V18.5H8L2.5,12zM11.5,9.5L16.5,14.5M16.5,9.5L11.5,14.5", 27.dp, 2.3f)
     val addPerson = density.line(
         "M15,11.5a3.7,3.7 0 1,0 0,-7.4a3.7,3.7 0 1,0 0,7.4zM8.5,19.5c0,-3 2.8,-4.7 6.5,-4.7s6.5,1.7 6.5,4.7zM5,8v6M2,11h6",
-        Colors.Text,
+        27.dp, 2.3f,
     )
-    val star = density.solid(STAR, 20.dp, Colors.Dim)
+    val star = density.solid(STAR, 18.dp)
+    val keys = density.picture(29.dp) {
+        val gap = 7.7.dp.toPx()
+        for (dot in 0..9) {
+            val column = if (dot == 9) 1 else dot % 3 // The tenth one sits alone, in the middle.
+            drawCircle(Color.White, 2.5.dp.toPx(), center + Offset((column - 1) * gap, (dot / 3 - 1.5f) * gap))
+        }
+    }
 
-    /** For the sign at the edge of a picture that calls when touched. */
-    val smallCall = density.solid(HANDSET, 15.dp, Color.White)
-    val face = Face(48.dp, density)
-    val largeFace = Face(64.dp, density)
+    // On the pages with the settings and the permissions.
+    val call = density.solid(HANDSET, 25.dp)
+    val clock = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM12,7.5V12.3L15.2,14.2", 23.dp)
+    val rows = density.line("M4,6.5H20M4,12H20M4,17.500H13", 23.dp)
+    val ban = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6.2,6.2L17.8,17.8", 23.dp)
+    val sun = density.line(
+        "M12,8a4,4 0 1,1 0,8a4,4 0 1,1 0,-8zM12,2.500V4.200M12,19.800V21.500M2.500,12H4.200M19.800,12H21.500" +
+            "M5.300,5.300L6.500,6.500M17.500,17.500L18.700,18.700M5.300,18.700L6.500,17.500M17.500,6.500L18.700,5.300", 24.dp,
+    )
+    val moon = density.line("M20,14.200A8.500,8.500 0 1,1 9.800,4a7,7 0 0,0 10.200,10.200z", 24.dp)
+    val phone = density.line("M8.500,2.800H15.500A2,2 0 0,1 17.500,4.800V19.200A2,2 0 0,1 15.500,21.200H8.500A2,2 0 0,1 6.500,19.200V4.800A2,2 0 0,1 8.500,2.800zM10.800,18H13.200", 24.dp)
+    val stranger = density.line(
+        "M10,11.500a3.900,3.900 0 1,0 0,-7.800a3.900,3.900 0 1,0 0,7.800zM3,20c0,-3.400 3,-5.300 7,-5.300c1.200,0 2.300,0.200 3.300,0.500" +
+            "M16.700,14.600a2.100,2.100 0 1,1 3,1.900c-0.700,0.400 -0.900,0.800 -0.900,1.500M18.800,20.900v0.100", 24.dp,
+    )
+    val hash = density.line("M9.500,4L7.500,20M16.500,4L14.500,20M4.500,9H20M4,15H19.500", 23.dp)
+    val globe = density.line(
+        "M12,3.500a8.500,8.500 0 1,1 0,17a8.500,8.500 0 1,1 0,-17zM3.800,12H20.200M12,3.500c-5,5 -5,12 0,17M12,3.500c5,5 5,12 0,17", 23.dp, 2f,
+    )
+    val hidden = density.line(
+        "M4,4L20,20M9.900,5.700A9.500,9.500 0 0,1 21.500,12a10,10 0 0,1 -2.300,3.300M6.300,7.300A10,10 0 0,0 2.500,12a9.700,9.700 0 0,0 13.200,5.300M10,10.200a2.700,2.700 0 0,0 3.800,3.800",
+        23.dp, 2.2f,
+    )
+    val bolt = density.solid("M13.500,2L5,13.500H11L10,22L19,9.800H12.800z", 23.dp)
+    val picture = density.line(
+        "M7,3.500H17A3.500,3.500 0 0,1 20.500,7V17A3.500,3.500 0 0,1 17,20.500H7A3.500,3.500 0 0,1 3.500,17V7A3.500,3.500 0 0,1 7,3.500z" +
+            "M12,12a2.600,2.600 0 1,0 0,-5.200a2.600,2.600 0 1,0 0,5.200zM6.800,20c0.300,-3 2.300,-4.700 5.200,-4.700s4.900,1.700 5.200,4.700", 23.dp, 2.1f,
+    )
+    val people = density.line(
+        "M9,11.500a3.700,3.700 0 1,0 0,-7.400a3.700,3.700 0 1,0 0,7.400zM2.500,19.800c0,-3.300 2.900,-5 6.500,-5s6.500,1.700 6.500,5" +
+            "M15.500,4.400a3.700,3.700 0 0,1 0,6.800M18,15.300c2.200,0.700 3.500,2.200 3.500,4.500", 23.dp,
+    )
 
     fun of(kind: CallKind): ImageBitmap = kinds.getValue(kind)
 }
 
-/** What a round picture of [size] shows of somebody without a photo. */
-@Immutable
-class Face(val size: Dp, density: Density) {
-    /** Sized for the circle, not for the reader: two letters always have to fit in it. */
-    val initials = Texts.Initials.copy(fontSize = density.run { (size * 0.4f).toSp() })
-    val nameless = density.solid(PERSON, size * 0.58f, Color.White)
-}
-
 val LocalGlyphs = staticCompositionLocalOf<Glyphs> { error("No glyphs") }
 
-@Composable
-fun rememberGlyphs(): Glyphs {
-    val density = LocalDensity.current
-    return remember(density, Look.current) { Glyphs(density) }
+/** Part of its side by which a square has round corners, as the icons of apps do. */
+const val CORNER = 0.36f
+
+private fun Density.line(path: String, size: Dp, stroke: Float = 2.4f) = picture(size) { icon(path, size, stroke) }
+
+private fun Density.solid(path: String, size: Dp) = picture(size) { icon(path, size) }
+
+/** Draws [data], which is written on a 24 × 24 grid, in the middle: filled, or as a line [stroke] units wide. */
+fun DrawScope.icon(data: String, size: Dp, stroke: Float = 0f, color: Color = Color.White) {
+    val path = PathParser().parsePathString(data).toPath()
+    drawPathIn(path, size, color, stroke)
 }
 
-private fun Density.line(path: String, color: Color, stroke: Float = 2.5f) = draw(path, 28.dp, color, stroke)
-
-private fun Density.solid(path: String, size: Dp, color: Color) = draw(path, size, color, stroke = 0f)
-
-/** Paths are written on a 24 × 24 grid. */
-private fun Density.draw(data: String, size: Dp, color: Color, stroke: Float): ImageBitmap {
-    val px = size.roundToPx()
-    val scale = px / 24f
-    val path = PathParser().parsePathString(data).toPath()
-    path.transform(Matrix().apply { scale(scale, scale) })
-    val paint = Paint().apply {
-        this.color = color
-        isAntiAlias = true
-        if (stroke > 0f) {
-            style = PaintingStyle.Stroke
-            strokeWidth = stroke * scale
-            strokeCap = StrokeCap.Round
-            strokeJoin = StrokeJoin.Round
-        }
+private fun DrawScope.drawPathIn(path: Path, side: Dp, color: Color, stroke: Float) {
+    val factor = side.toPx() / 24
+    val corner = Offset((size.width - side.toPx()) / 2, (size.height - side.toPx()) / 2)
+    drawContext.transform.translate(corner.x, corner.y)
+    scale(factor, pivot = Offset.Zero) {
+        drawPath(path, color, style = if (stroke > 0f) Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round) else Fill)
     }
-    val bitmap = ImageBitmap(px, px)
-    Canvas(bitmap).drawPath(path, paint)
+    drawContext.transform.translate(-corner.x, -corner.y)
+}
+
+/** A square picture with whatever [draw] puts on it. */
+private fun Density.picture(side: Dp, draw: DrawScope.() -> Unit): ImageBitmap {
+    val pixels = side.roundToPx()
+    val bitmap = ImageBitmap(pixels, pixels)
+    CanvasDrawScope().draw(this, LayoutDirection.Ltr, Canvas(bitmap), IntSize(pixels, pixels).toSize(), draw)
     bitmap.prepareToDraw()
     return bitmap
 }
 
-private const val HANDSET =
+/** The bright side is above on the left, where the light comes from. */
+fun Blend.brush(size: Size): Brush =
+    Brush.linearGradient(listOf(bright, deep), start = Offset(size.width * 0.1f, 0f), end = Offset(size.width * 0.9f, size.height))
+
+fun DrawScope.drawIcon(icon: ImageBitmap, color: Color, center: Offset = this.center, alpha: Float = 1f) = drawImage(
+    icon,
+    Offset(center.x - icon.width / 2f, center.y - icon.height / 2f),
+    alpha,
+    colorFilter = ColorFilter.tint(color),
+)
+
+fun DrawScope.drawCentered(image: ImageBitmap, alpha: Float = 1f) =
+    drawImage(image, Offset((size.width - image.width) / 2, (size.height - image.height) / 2), alpha)
+
+const val HANDSET =
     "M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 " +
         "1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 " +
         "-9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 " +
@@ -144,6 +201,7 @@ private const val GEAR =
 private const val STAR =
     "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z"
 
-private const val PERSON =
+/** Somebody of whom nothing is known. */
+const val PERSON =
     "M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 " +
         "-8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"

@@ -1,5 +1,6 @@
 package com.easycall
 
+import android.Manifest.permission.READ_CONTACTS
 import android.app.Activity
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -12,6 +13,16 @@ import android.os.Bundle
  * [FamilyPhotos] draws it.
  */
 class FamilyWidget : AppWidgetProvider() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_PLACED) {
+            FamilyPhotos(context).onPlaced(intent)
+            redraw(context)
+        } else {
+            super.onReceive(context, intent)
+        }
+    }
+
+    /** Also for one that comes back from a backup. Whom it was for is not in there, so it asks again. */
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = redraw(context)
 
     override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
@@ -21,20 +32,24 @@ class FamilyWidget : AppWidgetProvider() {
 
     private fun redraw(context: Context) {
         ReadyService.start(context)
-        if (context.hasPermissions()) context.homeData.redrawPhotos() else FamilyPhotos(context).draw(null)
+        if (context.may(READ_CONTACTS)) context.homeData.redrawPhotos() else FamilyPhotos(context).draw(null)
+    }
+
+    companion object {
+        /** The phone's home screen has made the widget that [FamilyPhotos.askFor] wanted. */
+        const val ACTION_PLACED = "com.easycall.PLACED"
     }
 }
 
-/** What a touch on that person opens. There is nothing to see: it calls and is gone. */
+/**
+ * What a touch on that person opens. There is nothing to see: it calls and is gone. The number is the one that
+ * was in the contacts when the name on the widget was written, so nobody is called whose name is not there.
+ */
 class CallActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val number = intent.data?.schemeSpecificPart
-        if (number != null && hasPermissions()) {
-            homeData.caller.call(number, account = null)
-        } else {
-            startActivity(Intent(this, MainActivity::class.java))
-        }
+        if (number != null) phoneCaller.call(number, account = null) else startActivity(Intent(this, MainActivity::class.java))
         finish()
     }
 }

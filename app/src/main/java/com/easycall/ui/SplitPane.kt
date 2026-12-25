@@ -88,7 +88,7 @@ private fun Modifier.cutOff(state: SplitState) = clip(LowerCorners).layout { mea
 /** The round lower corners of a group: what is cut off with them looks like the end of a card. */
 private object LowerCorners : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
-        val margin = Sizes.CardMargin.toPx()
+        val margin = Sizes.Margin.toPx()
         val corner = Sizes.CardCorner.toPx()
         // All four are round, which is quicker to draw than only two, but the upper ones lie above the card.
         Outline.Rounded(RoundRect(margin, -corner, size.width - margin, size.height, CornerRadius(corner)))

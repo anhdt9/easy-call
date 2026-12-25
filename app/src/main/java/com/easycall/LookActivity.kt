@@ -8,15 +8,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.easycall.data.Theme
 import com.easycall.ui.Colors
 import com.easycall.ui.LocalGlyphs
-import com.easycall.ui.LocalPhotos
+import com.easycall.ui.LocalPictures
 import com.easycall.ui.Look
-import com.easycall.ui.rememberGlyphs
-import com.easycall.ui.rememberPhotos
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -37,7 +36,8 @@ abstract class LookActivity : ComponentActivity() {
     }
 
     protected fun show(content: @Composable () -> Unit) = setContent {
-        CompositionLocalProvider(LocalGlyphs provides rememberGlyphs(), LocalPhotos provides rememberPhotos()) { content() }
+        val glyphs = pictures.glyphs(LocalDensity.current)
+        CompositionLocalProvider(LocalGlyphs provides glyphs, LocalPictures provides pictures) { content() }
     }
 
     /** Puts the plain background in the place of the launch picture. */

@@ -7,7 +7,10 @@
         android:height="96dp"
         android:gravity="center">
         <shape android:shape="oval">
-            <solid android:color="@color/icon_background" />
+            <gradient
+                android:angle="315"
+                android:endColor="#0A7A3D"
+                android:startColor="#2CCB6C" />
         </shape>
     </item>
     <item

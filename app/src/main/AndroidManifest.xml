@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-feature
         android:name="android.hardware.telephony"
@@ -23,9 +24,12 @@
 
     <application
         android:name=".EasyCallApp"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.EasyCall">
+        android:theme="@style/Theme.EasyCall"
+        tools:targetApi="31">
 
         <!-- stateNotNeeded: if the app ends while it is on screen, Android puts it back there. -->
         <!-- configChanges: it turns dark or light by itself, without being started again. -->

@@ -1,38 +1,51 @@
 package com.easycall
 
-import android.Manifest.permission.CALL_PHONE
-import android.Manifest.permission.READ_CALL_LOG
-import android.Manifest.permission.READ_CONTACTS
-import android.Manifest.permission.READ_PHONE_STATE
 import android.annotation.SuppressLint
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Process
 import android.os.UserManager
+import com.easycall.data.Caller
 import com.easycall.data.Settings
+import com.easycall.ui.Pictures
 
 class EasyCallApp : Application() {
     /** Like [data], only for a phone that has been unlocked. */
     val settings by lazy { Settings(this) }
 
-    /**
-     * Starts loading on first use, so only touch it once [hasPermissions] is true and the phone has
-     * been unlocked since it was switched on.
-     */
+    /** Starts loading on first use, so only touch it once the phone has been unlocked since it was switched on. */
     val data by lazy { HomeData(this) }
 
-    @SuppressLint("DefaultUncaughtExceptionDelegation") // On purpose, see below. Android still logs the crash.
+    /** Shared by all pages, so that a double tap counts once wherever it lands. */
+    val caller by lazy { Caller(this) }
+
+    /** Kept while the app is hidden, so that it comes back with everybody's picture ready. */
+    val pictures by lazy { Pictures(this) }
+
     override fun onCreate() {
         super.onCreate()
-        // To Android a crash means a message on the screen and, after the second one, an app that stays
-        // off. An app that merely ends is started again a second later, on screen too if it was there.
-        Thread.setDefaultUncaughtExceptionHandler { _, _ -> Process.killProcess(Process.myPid()) }
+        endQuietly()
+        if (hasSomethingToShow()) loadWhenUnlocked()
+    }
 
-        if (hasPermissions()) loadWhenUnlocked()
+    /**
+     * To Android a crash means a message on the screen and, after the second one, an app that stays off. An
+     * app that merely ends is started again a second later, on screen too if it was there. That is what this
+     * one does, unless it happens again and again: then Android gets to know, and puts an end to it.
+     */
+    @SuppressLint("DefaultUncaughtExceptionDelegation") // Android still logs every crash.
+    private fun endQuietly() {
+        val android = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, trouble ->
+            if (android != null && Crashes(this).isOneTooMany(System.currentTimeMillis())) {
+                android.uncaughtException(thread, trouble)
+            } else {
+                Process.killProcess(Process.myPid())
+            }
+        }
     }
 
     /** Loads before the first screen is even built, so that both are ready at about the same time. */
@@ -55,7 +68,26 @@ val Context.homeData: HomeData get() = (applicationContext as EasyCallApp).data
 
 val Context.settings: Settings get() = (applicationContext as EasyCallApp).settings
 
-val neededPermissions = arrayOf(READ_CONTACTS, READ_CALL_LOG, READ_PHONE_STATE, CALL_PHONE)
+val Context.phoneCaller: Caller get() = (applicationContext as EasyCallApp).caller
 
-fun Context.hasPermissions(): Boolean =
-    neededPermissions.all { checkSelfPermission(it) == PERMISSION_GRANTED }
+val Context.pictures: Pictures get() = (applicationContext as EasyCallApp).pictures
+
+/** Remembers when the app has crashed, outside the encrypted storage: it may do so before the first unlock. */
+class Crashes(context: Context) {
+    private val prefs = context.createDeviceProtectedStorageContext().getSharedPreferences("crashes", Context.MODE_PRIVATE)
+
+    /** To be told about each crash. True when this one follows others so soon that something must be wrong for good. */
+    @SuppressLint("ApplySharedPref") // The app is about to end.
+    fun isOneTooMany(now: Long): Boolean {
+        val before = prefs.getString("times", null).orEmpty().split(' ').mapNotNull(String::toLongOrNull)
+        prefs.edit().putString("times", (before + now).takeLast(QUIET_ONES + 1).joinToString(" ")).commit()
+        return isLoop(before, now)
+    }
+
+    companion object {
+        private const val QUIET_ONES = 3
+        private const val SOON_MS = 10 * 60_000L
+
+        fun isLoop(before: List<Long>, now: Long): Boolean = before.count { now - it in 0..SOON_MS } >= QUIET_ONES
+    }
+}

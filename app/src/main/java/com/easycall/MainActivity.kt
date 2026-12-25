@@ -1,5 +1,9 @@
 package com.easycall
 
+import android.Manifest.permission.CALL_PHONE
+import android.Manifest.permission.READ_CALL_LOG
+import android.Manifest.permission.READ_CONTACTS
+import android.Manifest.permission.READ_PHONE_STATE
 import android.Manifest.permission.WRITE_CONTACTS
 import android.annotation.SuppressLint
 import android.app.UiModeManager
@@ -7,7 +11,6 @@ import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CALL_SCREENING
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -18,12 +21,13 @@ import android.provider.ContactsContract.Intents.Insert
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.telecom.TelecomManager
+import android.util.Log
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.Toast
 import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -31,34 +35,45 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import com.easycall.data.Theme
+import com.easycall.ui.Blocker
+import com.easycall.ui.HomeActions
 import com.easycall.ui.HomeScreen
 import com.easycall.ui.PermissionScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class MainActivity : LookActivity() {
-    private var granted by mutableStateOf(false)
-    private var canBlock by mutableStateOf(true)
+class MainActivity : LookActivity(), HomeActions {
+    /** Whether the page is up that says why the phone is about to ask so many questions. */
+    private var explains by mutableStateOf(false)
+    private var blocker by mutableStateOf(Blocker.Works)
+    private var mayCall by mutableStateOf(true)
     private var contentShown = false
     private var askedAt = 0L
     private val roles by lazy { getSystemService(RoleManager::class.java) }
 
-    private val askPermissions = registerForActivityResult(RequestMultiplePermissions()) {
-        if (!hasPermissions() && wasInstant() && neededPermissions.none(::shouldShowRequestPermissionRationale)) {
+    private val permissionQuestion = registerForActivityResult(RequestMultiplePermissions()) { answers ->
+        val refused = answers.filterValues { !it }.keys
+        if (explains) {
+            // Without any answer the question was only cut short, as by a look at the home screen. Once, it is asked again.
+            if (answers.isEmpty() && settings.isFirstTime("permissions_cut_short")) return@registerForActivityResult
+            // From now on every part of the app says for itself what it is missing.
+            settings.isFirstTime(PERMISSIONS)
+            explains = false
+        } else if (refused.isNotEmpty() && wasInstant() && refused.none(::shouldShowRequestPermissionRationale)) {
             openAppSettings()
         }
     }
 
-    private val askToBlock = registerForActivityResult(StartActivityForResult()) {
-        if (!roles.isRoleHeld(ROLE_CALL_SCREENING) && wasInstant()) startActivity(Intent(ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+    private val blockingQuestion = registerForActivityResult(StartActivityForResult()) {
+        if (!roles.isRoleHeld(ROLE_CALL_SCREENING) && wasInstant()) open(Intent(ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
     }
 
     private var numberToSave: String? = null
 
-    private val askToSave = registerForActivityResult(RequestPermission()) { allowed ->
+    private val savingQuestion = registerForActivityResult(RequestMultiplePermissions()) { answers ->
         val number = numberToSave ?: return@registerForActivityResult
         numberToSave = null
-        if (allowed) save(number) else openNewContact(number)
+        if (answers.values.all { it }) save(number) else addContact(number)
     }
 
     /** An instant "no" means Android has stopped asking; only its settings page is left. */
@@ -66,7 +81,7 @@ class MainActivity : LookActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        granted = hasPermissions()
+        explains = !settings.wasAsked(PERMISSIONS) && !usefulPermissions.all(::may)
 
         tellPhoneTheme()
         useFastestRefreshRate()
@@ -75,21 +90,11 @@ class MainActivity : LookActivity() {
             onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
         }
         show {
-            if (granted) {
-                HomeScreen(
-                    homeData, canBlock,
-                    onAllowBlocking = ::requestBlocking,
-                    onAddWidget = { startActivity(Intent(this, PickPersonActivity::class.java)) },
-                    onSave = ::save,
-                    onAddContact = ::openNewContact,
-                    onShown = ::onContentShown,
-                )
-            } else {
-                PermissionScreen {
-                    askedAt = SystemClock.elapsedRealtime()
-                    askPermissions.launch(neededPermissions + WRITE_CONTACTS)
-                }
+            if (explains) {
+                PermissionScreen { ask(*usefulPermissions) }
                 SideEffect(::onContentShown)
+            } else {
+                HomeScreen(homeData, blocker, mayCall, actions = this, onShown = ::onContentShown)
             }
         }
         holdFirstFrame()
@@ -97,12 +102,16 @@ class MainActivity : LookActivity() {
 
     override fun onResume() {
         super.onResume()
-        granted = hasPermissions()
-        if (!granted) return
         homeData.refresh()
         ReadyService.start(this)
-        canBlock = roles.isRoleHeld(ROLE_CALL_SCREENING)
-        askTheRest()
+        mayCall = may(CALL_PHONE) && may(READ_PHONE_STATE)
+        blocker = when {
+            !roles.isRoleAvailable(ROLE_CALL_SCREENING) -> Blocker.Impossible
+            !roles.isRoleHeld(ROLE_CALL_SCREENING) -> Blocker.NotChosen
+            !may(READ_CONTACTS) || !may(READ_CALL_LOG) -> Blocker.Blind
+            else -> Blocker.Works
+        }
+        if (!explains) askTheRest()
     }
 
     private fun onContentShown() {
@@ -125,44 +134,72 @@ class MainActivity : LookActivity() {
     @SuppressLint("BatteryLife")
     private fun askTheRest() {
         val runsFreely = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
-        val wantsToBlock = settings.blockRules.value.isNotEmpty() && roles.isRoleAvailable(ROLE_CALL_SCREENING)
-        if (!runsFreely && settings.isFirstTime("asked_to_run_always")) {
+        val wantsToRun = settings.staysReady.value && hasSomethingToShow()
+        val wantsToBlock = settings.blockRules.value.isNotEmpty() && may(READ_CONTACTS) && may(READ_CALL_LOG)
+        if (wantsToRun && !runsFreely && settings.isFirstTime("asked_to_run_always")) {
             // Without a yes, Android may stop the background service to save power.
-            startActivity(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri()))
-        } else if (!canBlock && wantsToBlock && settings.isFirstTime("asked_to_block")) {
-            requestBlocking()
+            open(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri()))
+        } else if (wantsToBlock && blocker == Blocker.NotChosen && settings.isFirstTime("asked_to_block")) {
+            allowBlocking()
         }
     }
 
-    /** Asks the user to pick this app as the one that blocks calls. The phone app stays the same. */
-    private fun requestBlocking() {
+    private fun ask(vararg permissions: String) {
         askedAt = SystemClock.elapsedRealtime()
-        askToBlock.launch(roles.createRequestRoleIntent(ROLE_CALL_SCREENING))
+        permissionQuestion.launch(arrayOf(*permissions))
+    }
+
+    override fun allowCallLog() = ask(READ_CALL_LOG)
+
+    override fun allowContacts() = ask(READ_CONTACTS)
+
+    override fun allowCalling() = ask(CALL_PHONE, READ_PHONE_STATE)
+
+    /** Asks the user to pick this app as the one that blocks calls. The phone app stays the same. */
+    override fun allowBlocking() {
+        if (blocker == Blocker.Blind) return ask(READ_CONTACTS, READ_CALL_LOG)
+        askedAt = SystemClock.elapsedRealtime()
+        try {
+            blockingQuestion.launch(roles.createRequestRoleIntent(ROLE_CALL_SCREENING))
+        } catch (_: ActivityNotFoundException) {
+            open(Intent(ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+        }
+    }
+
+    override fun openBlockedNumbers() = open(getSystemService(TelecomManager::class.java).createManageBlockedNumbersIntent())
+
+    override fun addWidget() = startActivity(Intent(this, PickPersonActivity::class.java))
+
+    override fun setStaysReady(on: Boolean) {
+        settings.setStaysReady(on)
+        if (on) ReadyService.start(this) else ReadyService.stop(this)
     }
 
     /** Puts a blocked number into the contacts, which lets it ring from now on. */
-    private fun save(number: String) {
-        if (checkSelfPermission(WRITE_CONTACTS) != PERMISSION_GRANTED) {
-            // Only after an update from 1.0. Android says yes by itself, because the app may read the contacts.
+    override fun save(number: String) {
+        if (!may(WRITE_CONTACTS)) {
+            // Android says yes by itself, because the app may read the contacts.
             if (numberToSave != null) return // The second tap of two. Android would answer it with a no.
             numberToSave = number
-            askToSave.launch(WRITE_CONTACTS)
+            savingQuestion.launch(arrayOf(WRITE_CONTACTS))
             return
         }
-        lifecycleScope.launch { if (!homeData.save(number)) openNewContact(number) }
+        lifecycleScope.launch { if (!homeData.save(number)) addContact(number) }
     }
 
     /** The phone's own page for a new contact, with the number filled in. */
-    private fun openNewContact(number: String) {
-        val page = Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI).putExtra(Insert.PHONE, number)
-        try {
-            startActivity(page)
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "Máy không có ứng dụng danh bạ", Toast.LENGTH_LONG).show()
-        }
-    }
+    override fun addContact(number: String) =
+        open(Intent(Intent.ACTION_INSERT, Contacts.CONTENT_URI).putExtra(Insert.PHONE, number))
 
-    private fun openAppSettings() = startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()))
+    private fun openAppSettings() = open(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, packageUri()))
+
+    /** Not every phone has every page. */
+    private fun open(page: Intent) = try {
+        startActivity(page)
+    } catch (trouble: RuntimeException) {
+        Log.w("EasyCall", "Could not open ${page.action}", trouble)
+        Toast.makeText(this, "Máy này không có trang đó", Toast.LENGTH_LONG).show()
+    }
 
     private fun packageUri() = Uri.fromParts("package", packageName, null)
 
@@ -176,17 +213,22 @@ class MainActivity : LookActivity() {
         window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
-    /** Keeps the launch picture up until the lists are there, so the app never opens half empty. */
+    /** Keeps the launch picture up until the lists are there, so the app never opens half empty. But not for long: the keypad works without them. */
     private fun holdFirstFrame() {
         val content = findViewById<View>(android.R.id.content)
-        val deadline = SystemClock.elapsedRealtime() + 5_000
+        val deadline = SystemClock.elapsedRealtime() + 3_000
         content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
             override fun onPreDraw(): Boolean {
                 if (!contentShown && SystemClock.elapsedRealtime() < deadline) return false
                 content.viewTreeObserver.removeOnPreDrawListener(this)
+                onContentShown()
                 return true
             }
         })
+    }
+
+    private companion object {
+        const val PERMISSIONS = "asked_permissions"
     }
 }
 

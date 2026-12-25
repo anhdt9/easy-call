@@ -2,25 +2,23 @@ package com.easycall.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.ui.text.TextStyle
 
-/** A name below a picture: its one or two [lines], and the [size] of the letters in dp. */
+/** A name in one or two [lines], and the [size] of its letters in dp. */
 data class NameLines(val lines: List<String>, val size: Float)
 
 /** The height of a line, for letters of size 1. */
 const val LINE = 1.18f
 
-/** The end of a name is left out before its letters get any smaller than this. */
-private const val SMALLEST = 12f
-
 /**
  * Writes [name] in letters as large as the [width] allows: on one line, where they may have the size [one],
- * or on two if they are larger then, up to the size [two]. [widthOf] tells how wide a text is in letters of
- * size 1.
+ * or on two if they are larger then, up to the size [two]. The end of a name is left out before its letters get
+ * any smaller than [smallest]. [widthOf] tells how wide a text is in letters of size 1.
  */
-fun fitName(name: String, width: Float, one: Float, two: Float, widthOf: (String) -> Float): NameLines {
+fun fitName(name: String, width: Float, one: Float, two: Float, widthOf: (String) -> Float, smallest: Float = 12f): NameLines {
     fun fit(lines: List<String>, largest: Float) =
-        NameLines(lines, minOf(largest, width / lines.maxOf(widthOf)).coerceAtLeast(SMALLEST))
-    val longest = width / SMALLEST
+        NameLines(lines, minOf(largest, width / lines.maxOf(widthOf)).coerceAtLeast(smallest))
+    val longest = width / smallest
     val oneLine = fit(listOf(name), one)
     val twoLines = fit(inTwo(name, longest, widthOf) ?: return oneLine, two)
     return if (widthOf(name) <= longest && oneLine.size >= twoLines.size) oneLine else twoLines
@@ -39,11 +37,12 @@ private fun inTwo(name: String, longest: Float, widthOf: (String) -> Float): Lis
     }
 }
 
-/** For [fitName]: the letters of [typeface]. */
-fun widthsIn(typeface: Typeface): (String) -> Float {
+/** For [fitName]: the letters of [typeface], as close together as in that [style]. */
+fun widthsIn(typeface: Typeface, style: TextStyle? = null): (String) -> Float {
     val paint = Paint().apply {
         this.typeface = typeface
         textSize = 100f // Not 1, because Android rounds what it measures up to whole pixels.
+        style?.letterSpacing?.takeIf { it.isEm }?.let { letterSpacing = it.value }
     }
     return { paint.measureText(it) / paint.textSize }
 }

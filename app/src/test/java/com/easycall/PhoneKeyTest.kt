@@ -23,12 +23,20 @@ class PhoneKeyTest {
     }
 
     @Test
-    fun `short, foreign and service numbers are left alone`() {
+    fun `short and service numbers are left alone`() {
         assertEquals("115", phoneKey("115"))
         assertEquals("18001090", phoneKey("1800 1090"))
-        assertEquals("+16505551234", phoneKey("+1 650-555-1234"))
         assertEquals("*101#", phoneKey("*101#"))
+        assertEquals("**21*0912345678#", phoneKey("**21*0912345678#"))
         assertEquals("8412345", phoneKey("841 2345"))
+    }
+
+    @Test
+    fun `every way to write a foreign number gives one key`() {
+        for (spelling in listOf("+1 650-555-1234", "001 650 555 1234", "1 650 555 1234", "0001650 555 1234")) {
+            assertEquals(spelling, "+16505551234", phoneKey(spelling))
+        }
+        assertEquals("+8613800138000", phoneKey("0086 138 0013 8000"))
     }
 }
 

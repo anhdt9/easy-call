@@ -7,8 +7,12 @@ import com.easycall.data.BlockRule.Starts
 import com.easycall.data.BlockRule.Strangers
 import com.easycall.data.HelpCalls
 import com.easycall.data.StrangerCalls
+import com.easycall.data.Talk
+import com.easycall.data.alreadyIn
 import com.easycall.data.beginsWith
+import com.easycall.data.coverageOf
 import com.easycall.data.isForeign
+import com.easycall.data.mayBeCallingBack
 import com.easycall.data.ruleAgainst
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,18 +24,47 @@ class BlockingTest {
     private val all = BlockRule.entries.toSet()
 
     private fun blocks(number: String?, vararg rules: BlockRule, starts: List<String> = emptyList()) =
-        ruleAgainst(number, isKnown = false, rules.toSet(), starts) != null
+        ruleAgainst(number, rules.toSet(), starts) != null
 
     @Test
-    fun `with every rule on, only known numbers get through`() {
+    fun `with every rule on, each number is stopped by the one that fits best`() {
         val starts = listOf("024", "+1")
-        for (number in listOf("0912345678", "+12025550123", "02471012345")) {
-            assertNull(number, ruleAgainst(number, isKnown = true, all, starts))
-        }
         // Only Strangers lets a second call through, so it must not be blamed when another rule fits too.
         for ((number, rule) in listOf("0912345678" to Strangers, "+12025550123" to Foreign, "02471012345" to Starts, null to Hidden)) {
-            assertEquals(rule, ruleAgainst(number, isKnown = false, all, starts))
+            assertEquals(rule, ruleAgainst(number, all, starts))
         }
+    }
+
+    @Test
+    fun `whoever this phone has called may call back for a week`() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = 1_798_000_000_000
+        val called = listOf(Talk("+84 912 345 678", at = now - 6 * day), Talk("02471012345", at = now - 8 * day))
+        assertTrue(mayBeCallingBack("0912345678", called, now))
+        assertFalse("too long ago", mayBeCallingBack("02471012345", called, now))
+        assertFalse("somebody else", mayBeCallingBack("0912345679", called, now))
+        assertFalse("nobody called", mayBeCallingBack("0912345678", emptyList(), now))
+        assertTrue("no telling", mayBeCallingBack("0912345678", null, now))
+    }
+
+    @Test
+    fun `after a call for help in the call log anybody may call back for two days`() {
+        val hour = 60 * 60 * 1000L
+        val now = 1_798_000_000_000
+        for (number in listOf("112", "113", "114", "115")) {
+            assertTrue(number, mayBeCallingBack("02471012345", listOf(Talk(number, at = now - 47 * hour)), now))
+            assertFalse(number, mayBeCallingBack("02471012345", listOf(Talk(number, at = now - 49 * hour)), now))
+        }
+        assertFalse(mayBeCallingBack("02471012345", listOf(Talk("116", at = now - hour)), now))
+    }
+
+    @Test
+    fun `a call that begins while the phone rings has come in`() {
+        val now = 1_798_000_000_000
+        for (ago in listOf(0, 1, 5 * 60_000L)) assertTrue("$ago ms", HelpCalls.cameIn(now - ago, now))
+        assertFalse("never rang", HelpCalls.cameIn(0, now))
+        assertFalse("the end of that ring was missed", HelpCalls.cameIn(now - 6 * 60_000L, now))
+        assertFalse("the clock was set back", HelpCalls.cameIn(now + 1000, now))
     }
 
     @Test
@@ -90,6 +123,40 @@ class BlockingTest {
                 assertFalse("$number should not begin with $start", beginsWith(number, start))
             }
         }
+    }
+
+    @Test
+    fun `what is only the start of a country's code never stops the numbers from here`() {
+        for (number in listOf("0912345678", "+84912345678", "0084912345678", "02471012345", "115", "19001234")) {
+            for (start in listOf("00", "008", "+", "+8", "001", "0086")) {
+                assertFalse("$number should not begin with $start", beginsWith(number, start))
+            }
+        }
+        for (start in listOf("00", "008", "+8", "0086", "86")) assertTrue(start, beginsWith("+8613800138000", start))
+        for (start in listOf("00", "001", "+1", "1")) assertTrue(start, beginsWith("0012025550123", start))
+        assertFalse(beginsWith("+12025550123", "008"))
+        assertTrue("all of this country", listOf("+84", "84", "0084").all { beginsWith("0912345678", it) })
+    }
+
+    @Test
+    fun `a beginning tells in words what it stops`() {
+        val words = listOf("02", "+842", "0084 2", "842").map(::coverageOf)
+        assertEquals(List(4) { "Số trong nước bắt đầu bằng 02" }, words)
+        assertEquals("Mọi số trong nước", coverageOf("0"))
+        assertEquals("Mọi số trong nước", coverageOf("+84"))
+        assertEquals("Mọi số nước ngoài", coverageOf("00"))
+        assertEquals("Số nước ngoài bắt đầu bằng +8", coverageOf("008"))
+        assertEquals("Số bắt đầu bằng 1900 hoặc +1900", coverageOf("1900"))
+        for (start in listOf("", "+", " ")) assertNull(start, coverageOf(start))
+    }
+
+    @Test
+    fun `a beginning that is stopped already need not be added`() {
+        assertTrue(alreadyIn(listOf("02"), "+842"))
+        assertTrue(alreadyIn(listOf("+842", "09"), "024"))
+        assertFalse(alreadyIn(listOf("024"), "02"))
+        assertFalse(alreadyIn(emptyList(), "02"))
+        assertFalse(alreadyIn(listOf("02"), ""))
     }
 
     @Test

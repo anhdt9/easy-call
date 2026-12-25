@@ -6,13 +6,23 @@ import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
+import android.util.Log
 
 /** A SIM currently in the phone. [slot] is 1 or 2, as printed on the badge; [name] is the one in the phone's settings. */
-data class Sim(val slot: Int, val name: String, val account: PhoneAccountHandle)
+data class Sim(val slot: Int, val name: String, val account: PhoneAccountHandle) {
+    val line = Line(account)
+}
 
-/** Needs READ_PHONE_STATE, which the app has before it reads anything. */
-@SuppressLint("MissingPermission")
-fun readSims(context: Context): List<Sim> {
+/** Null when the app cannot tell, for example because it may not. */
+fun readSims(context: Context): List<Sim>? = try {
+    simsIn(context)
+} catch (trouble: RuntimeException) {
+    Log.w("EasyCall", "Could not read the SIMs", trouble)
+    null
+}
+
+@SuppressLint("MissingPermission") // Without it, see above.
+private fun simsIn(context: Context): List<Sim> {
     val telecom = context.getSystemService(TelecomManager::class.java)
     val telephony = context.getSystemService(TelephonyManager::class.java)
     val subscriptions = context.getSystemService(SubscriptionManager::class.java)

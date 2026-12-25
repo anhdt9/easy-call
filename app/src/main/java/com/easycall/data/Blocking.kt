@@ -2,6 +2,7 @@ package com.easycall.data
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.os.CancellationSignal
 import android.provider.CallLog.Calls
 import android.provider.ContactsContract.PhoneLookup
 
@@ -25,33 +26,39 @@ enum class BlockRule(val key: String) {
  * caller hides it.
  *
  * No rule ever stops somebody the user knows: missing a child who calls from abroad is worse than
- * one call too many. [BlockRule.Strangers] comes last, so it means that nothing else speaks against
- * the number.
+ * one call too many. That is not checked here, because it takes a look into the contacts and the call
+ * log. [BlockRule.Strangers] comes last, so it means that nothing else speaks against the number.
  */
-fun ruleAgainst(number: String?, isKnown: Boolean, rules: Set<BlockRule>, starts: List<String>): BlockRule? = when {
-    isKnown -> null
+fun ruleAgainst(number: String?, rules: Set<BlockRule>, starts: List<String>): BlockRule? = when {
     number == null -> BlockRule.Hidden
     BlockRule.Foreign in rules && isForeign(number) -> BlockRule.Foreign
     BlockRule.Starts in rules && starts.any { beginsWith(number, it) } -> BlockRule.Starts
     else -> BlockRule.Strangers
-}?.takeIf { it in rules }
+}.takeIf { it in rules }
 
 /** Asks the phone's own contacts. True as well when they cannot be read: when in doubt, let it ring. */
-fun mayBeInContacts(resolver: ContentResolver, number: String): Boolean {
+fun mayBeInContacts(resolver: ContentResolver, number: String, stop: CancellationSignal): Boolean {
     val lookup = Uri.withAppendedPath(PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
-    return resolver.query(lookup, arrayOf(PhoneLookup._ID), null, null, null)?.use { it.moveToFirst() } ?: true
+    return resolver.query(lookup, arrayOf(PhoneLookup._ID), null, null, null, stop)?.use { it.moveToFirst() } ?: true
 }
 
 /** How long a number this phone has called may call back. Also stated on the settings page. */
 const val CALL_BACK_DAYS = 7
+private const val CALL_BACK_MS = CALL_BACK_DAYS * 24 * 60 * 60 * 1000L
 
-/** Whether this phone has called the number lately, answered or not. When in doubt, again true. */
-fun wasCalledLately(resolver: ContentResolver, number: String): Boolean {
-    val since = System.currentTimeMillis() - CALL_BACK_DAYS * 24 * 60 * 60 * 1000L
-    val lately = "${Calls.TYPE} = ${Calls.OUTGOING_TYPE} AND ${Calls.DATE} > $since"
+/** The numbers this phone has called in the last days, answered or not. Null when it cannot tell. */
+fun readCalledLately(resolver: ContentResolver, now: Long, stop: CancellationSignal): List<Talk>? {
+    val lately = "${Calls.TYPE} = ${Calls.OUTGOING_TYPE} AND ${Calls.DATE} > ${now - CALL_BACK_MS}"
+    return resolver.query(Calls.CONTENT_URI, arrayOf(Calls.NUMBER, Calls.DATE), lately, null, null, stop)?.use { calls ->
+        buildList { while (calls.moveToNext()) add(Talk(calls.getString(0).orEmpty(), at = calls.getLong(1))) }
+    }
+}
+
+/** Whether [number] may just be calling back somebody at this phone, who has [called] these. When in doubt, again true. */
+fun mayBeCallingBack(number: String, called: List<Talk>?, now: Long): Boolean {
     val key = phoneKey(number)
-    return resolver.query(Calls.CONTENT_URI, arrayOf(Calls.NUMBER), lately, null, null)?.use { calls ->
-        while (calls.moveToNext()) if (phoneKey(calls.getString(0).orEmpty()) == key) return true
-        false
-    } ?: true
+    return called == null || called.any {
+        (phoneKey(it.number) == key && now - it.at < CALL_BACK_MS) ||
+            (it.number in HelpCalls.VIETNAM && HelpCalls.isWithinPause(it.at, now))
+    }
 }
