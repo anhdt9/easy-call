@@ -121,10 +121,10 @@ private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
     )
 }
 
-fun DrawScope.drawTopLine(start: Dp) = drawLine(
+fun DrawScope.drawTopLine(start: Dp, end: Dp = 14.dp) = drawLine(
     Colors.Line,
     Offset(start.toPx(), 0f),
-    Offset(size.width - 14.dp.toPx(), 0f),
+    Offset(size.width - end.toPx(), 0f),
     strokeWidth = 1.dp.toPx(),
 )
 
