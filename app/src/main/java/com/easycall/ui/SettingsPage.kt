@@ -15,17 +15,24 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -57,7 +64,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -68,10 +74,12 @@ import com.easycall.data.BlockRule
 import com.easycall.data.CALL_BACK_DAYS
 import com.easycall.data.Settings
 import com.easycall.data.StrangerCalls
+import com.easycall.data.Theme
 
 /**
  * Everything that can be set, on a page over the home screen. [canBlock] is false while the user has
- * not picked this app as the one that blocks calls; [onAllowBlocking] asks for that.
+ * not picked this app as the one that blocks calls; [onAllowBlocking] asks for that. [onAddWidget] puts
+ * somebody on the phone's home screen.
  */
 @Composable
 fun SettingsPage(
@@ -79,6 +87,7 @@ fun SettingsPage(
     settings: Settings,
     canBlock: Boolean,
     onAllowBlocking: () -> Unit,
+    onAddWidget: () -> Unit,
     onClose: () -> Unit,
 ) {
     BackHandler(enabled = visible, onBack = onClose)
@@ -96,30 +105,14 @@ fun SettingsPage(
                 .systemBarsPadding()
                 .imePadding()
         ) {
-            Header(onClose)
+            PageHeader("Cài đặt", onClose)
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
                 RecentCallsSettings(settings)
+                ThemeSetting(settings)
+                WidgetSetting(onAddWidget)
                 BlockingSettings(settings, canBlock, onAllowBlocking)
             }
         }
-    }
-}
-
-@Composable
-private fun Header(onClose: () -> Unit) {
-    val back = LocalGlyphs.current.back
-    Row(
-        Modifier.fillMaxWidth().padding(start = 6.dp, end = 26.dp, top = 6.dp, bottom = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(
-            Modifier
-                .size(56.dp)
-                .clickable(interactionSource = null, indication = PressGlow(26.dp), role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = "Quay lại" }
-                .drawBehind { drawCentered(back) }
-        )
-        BasicText("Cài đặt", Modifier.semantics { heading() }, style = Texts.Title)
     }
 }
 
@@ -138,6 +131,56 @@ private fun RecentCallsSettings(settings: Settings) {
             "Hiện cuộc gọi bị chặn", showBlocked, "Bấm “Lưu” ở số đó để gỡ chặn",
             hasLine = true, onChange = settings::setShowBlocked,
         )
+    }
+}
+
+@Composable
+private fun ThemeSetting(settings: Settings) {
+    val theme by settings.theme.collectAsState()
+    GroupHeading("Giao diện")
+    Row(
+        Modifier
+            .padding(horizontal = Sizes.CardMargin)
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min) // All as high as the one whose name needs two lines.
+            .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
+            .padding(ChoiceMargin)
+            .selectableGroup(),
+    ) {
+        Choice("Sáng", theme == Theme.Light) { settings.setTheme(Theme.Light) }
+        Choice("Tối", theme == Theme.Dark) { settings.setTheme(Theme.Dark) }
+        Choice("Theo máy", theme == Theme.LikePhone) { settings.setTheme(Theme.LikePhone) }
+    }
+}
+
+/** One of several names side by side, of which one is chosen. */
+@Composable
+private fun RowScope.Choice(name: String, chosen: Boolean, onChoose: () -> Unit) {
+    val view = LocalView.current
+    BasicText(
+        name,
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .heightIn(min = 54.dp)
+            .selectable(chosen, interactionSource = null, indication = null, role = Role.RadioButton) {
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                onChoose()
+            }
+            .background(if (chosen) Colors.SwitchOn else Color.Transparent, RoundedCornerShape(Sizes.CardCorner - ChoiceMargin))
+            .wrapContentSize()
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        style = if (chosen) Texts.ChosenName else Texts.ChoiceName,
+    )
+}
+
+private val ChoiceMargin = 6.dp
+
+@Composable
+private fun WidgetSetting(onAdd: () -> Unit) {
+    GroupHeading("Màn hình chính")
+    Card {
+        SettingRow("Ảnh người thân", detail = "Đặt ngoài màn hình chính, chạm vào là gọi ngay") { AddButton(onAdd) }
     }
 }
 
@@ -235,18 +278,21 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
                     }
                 },
             )
-            Box(
-                Modifier
-                    .heightIn(min = 54.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable(role = Role.Button) { add() }
-                    .background(Colors.Call)
-                    .padding(horizontal = 20.dp),
-                Alignment.Center,
-            ) { BasicText("Thêm", style = Texts.Button) }
+            AddButton(::add)
         }
     }
 }
+
+@Composable
+private fun AddButton(onClick: () -> Unit) = Box(
+    Modifier
+        .heightIn(min = 54.dp)
+        .clip(RoundedCornerShape(18.dp))
+        .clickable(role = Role.Button, onClick = onClick)
+        .background(Colors.Call)
+        .padding(horizontal = 20.dp),
+    Alignment.Center,
+) { BasicText("Thêm", style = Texts.Button) }
 
 /** Keeps digits, and a plus in front, whatever is typed or pasted. */
 private object DigitsOnly : InputTransformation {
@@ -293,7 +339,7 @@ private fun CountRow(
     detail: String? = null,
     hasLine: Boolean = false,
     onChange: (Int) -> Unit,
-) = SettingRow(title, detail, Modifier.drawBehind { if (hasLine) drawTopLine(start = Sizes.RowInset) }) {
+) = SettingRow(title, Modifier.drawBehind { if (hasLine) drawTopLine(start = Sizes.RowInset) }, detail) {
     StepButton("$title: bớt một", plus = false, enabled = count > 1) { onChange(count - 1) }
     BasicText(
         count.toString(),
@@ -315,13 +361,13 @@ private fun SwitchRow(
     val place = animateFloatAsState(if (on) 1f else 0f)
     SettingRow(
         title,
-        detail,
         Modifier
             .toggleable(on, interactionSource = null, indication = null, role = Role.Switch) {
                 view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 onChange(it)
             }
             .drawBehind { if (hasLine) drawTopLine(start = Sizes.RowInset) },
+        detail,
     ) {
         Spacer(
             Modifier.size(56.dp, 32.dp).drawBehind {
@@ -337,8 +383,8 @@ private fun SwitchRow(
 @Composable
 private fun SettingRow(
     title: String,
-    detail: String? = null,
     modifier: Modifier = Modifier,
+    detail: String? = null,
     control: @Composable () -> Unit,
 ) {
     Row(

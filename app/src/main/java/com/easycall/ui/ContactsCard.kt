@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -44,7 +43,6 @@ fun ContactsCard(
     modifier: Modifier,
     onCall: (ContactItem.Person) -> Unit,
 ) {
-    val star = LocalGlyphs.current.star
     LazyColumn(
         modifier
             .fillMaxSize()
@@ -58,8 +56,10 @@ fun ContactsCard(
         if (items.isEmpty()) item { EmptyNote("Danh bạ chưa có ai") }
         items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
             when (item) {
-                is ContactItem.Heading -> GroupHeading(item.text, icon = if (item.isFavorites) star else null)
-                is ContactItem.Person -> PersonRow(item, onCall)
+                is ContactItem.Heading -> GroupHeading(item)
+                is ContactItem.Person -> PersonRow(item, Modifier.groupRow(item.place, lineStart = 76.dp)) {
+                    CallButton("Gọi ${item.title}") { onCall(item) }
+                }
             }
         }
     }
@@ -82,14 +82,18 @@ private fun Title(count: Int) {
 }
 
 @Composable
-private fun PersonRow(person: ContactItem.Person, onCall: (ContactItem.Person) -> Unit) {
-    Row(Modifier.groupRow(person.place, lineStart = 76.dp), verticalAlignment = Alignment.CenterVertically) {
+fun GroupHeading(heading: ContactItem.Heading) =
+    GroupHeading(heading.text, icon = if (heading.isFavorites) LocalGlyphs.current.star else null)
+
+@Composable
+fun PersonRow(person: ContactItem.Person, modifier: Modifier, button: @Composable () -> Unit = {}) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         Avatar(person)
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
             BasicText(person.title, style = Texts.Name, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (person.subtitle != null) BasicText(person.subtitle, style = Texts.Detail)
         }
-        CallButton("Gọi ${person.title}") { onCall(person) }
+        button()
     }
 }
 
@@ -97,7 +101,7 @@ private fun PersonRow(person: ContactItem.Person, onCall: (ContactItem.Person) -
 private fun Avatar(person: ContactItem.Person) {
     val glyphs = LocalGlyphs.current
     val photo = photoOf(person.photoUri)
-    val color = avatarColors[person.colorSeed.mod(avatarColors.size)]
+    val color = avatarBrushes[person.colorSeed.mod(avatarBrushes.size)]
     val circle = Modifier
         .padding(horizontal = 14.dp)
         .size(Glyphs.AvatarSize)
@@ -126,13 +130,4 @@ private fun photoOf(uri: String?): State<ImageBitmap?>? {
     return produceState(photos.cached(uri), uri) { if (value == null) value = photos.load(uri) }
 }
 
-/** Samsung's pastel pairs, a little deeper so that white initials stand out. */
-private val avatarColors: List<Brush> = listOf(
-    0xFF8CC46F to 0xFF78B06C,
-    0xFF6DBBE8 to 0xFF5AA7DC,
-    0xFFE08C7A to 0xFFD9806F,
-    0xFF8099E2 to 0xFF6F8ADB,
-    0xFFD8829B to 0xFFB968B4,
-    0xFFE084AB to 0xFFD2749E,
-    0xFFE0A95C to 0xFFD2963F,
-).map { (from, to) -> Brush.linearGradient(listOf(Color(from), Color(to))) }
+private val avatarBrushes = avatarColors.map { (from, to) -> Brush.linearGradient(listOf(from, to)) }

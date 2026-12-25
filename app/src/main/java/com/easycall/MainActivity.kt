@@ -2,12 +2,12 @@ package com.easycall
 
 import android.Manifest.permission.WRITE_CONTACTS
 import android.annotation.SuppressLint
+import android.app.UiModeManager
 import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CALL_SCREENING
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -21,29 +21,22 @@ import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import android.view.View
 import android.view.ViewTreeObserver
 import android.widget.Toast
-import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
+import com.easycall.data.Theme
 import com.easycall.ui.HomeScreen
-import com.easycall.ui.LocalGlyphs
-import com.easycall.ui.LocalPhotos
 import com.easycall.ui.PermissionScreen
-import com.easycall.ui.rememberGlyphs
-import com.easycall.ui.rememberPhotos
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : LookActivity() {
     private var granted by mutableStateOf(false)
     private var canBlock by mutableStateOf(true)
     private var contentShown = false
@@ -75,29 +68,28 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         granted = hasPermissions()
 
-        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        tellPhoneTheme()
         useFastestRefreshRate()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             // Newer versions do this themselves: Back leaves the app but keeps its screen in memory.
             onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
         }
-        setContent {
-            CompositionLocalProvider(LocalGlyphs provides rememberGlyphs(), LocalPhotos provides rememberPhotos()) {
-                if (granted) {
-                    HomeScreen(
-                        homeData, canBlock,
-                        onAllowBlocking = ::requestBlocking,
-                        onSave = ::save,
-                        onAddContact = ::openNewContact,
-                        onShown = ::onContentShown,
-                    )
-                } else {
-                    PermissionScreen {
-                        askedAt = SystemClock.elapsedRealtime()
-                        askPermissions.launch(neededPermissions + WRITE_CONTACTS)
-                    }
-                    SideEffect(::onContentShown)
+        show {
+            if (granted) {
+                HomeScreen(
+                    homeData, canBlock,
+                    onAllowBlocking = ::requestBlocking,
+                    onAddWidget = { startActivity(Intent(this, PickPersonActivity::class.java)) },
+                    onSave = ::save,
+                    onAddContact = ::openNewContact,
+                    onShown = ::onContentShown,
+                )
+            } else {
+                PermissionScreen {
+                    askedAt = SystemClock.elapsedRealtime()
+                    askPermissions.launch(neededPermissions + WRITE_CONTACTS)
                 }
+                SideEffect(::onContentShown)
             }
         }
         holdFirstFrame()
@@ -116,14 +108,22 @@ class MainActivity : ComponentActivity() {
     private fun onContentShown() {
         if (contentShown) return
         contentShown = true
-        window.setBackgroundDrawableResource(android.R.color.black) // Replaces the launch picture.
+        paintWindow() // Replaces the launch picture.
         reportFullyDrawn() // "Fully drawn" in logcat: how long opening the app really takes.
+    }
+
+    /** Android draws the launch picture before the app runs, so it has to know the theme as well. */
+    private fun tellPhoneTheme() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val modes = getSystemService(UiModeManager::class.java)
+        lifecycleScope.launch(Dispatchers.Default) {
+            settings.theme.collect { modes.setApplicationNightMode(it.nightMode) }
+        }
     }
 
     /** Two questions, each asked once. The second one waits until this screen is back in front. */
     @SuppressLint("BatteryLife")
     private fun askTheRest() {
-        val settings = homeData.settings
         val runsFreely = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
         val wantsToBlock = settings.blockRules.value.isNotEmpty() && roles.isRoleAvailable(ROLE_CALL_SCREENING)
         if (!runsFreely && settings.isFirstTime("asked_to_run_always")) {
@@ -189,3 +189,10 @@ class MainActivity : ComponentActivity() {
         })
     }
 }
+
+private val Theme.nightMode: Int
+    get() = when (this) {
+        Theme.Light -> UiModeManager.MODE_NIGHT_NO
+        Theme.Dark -> UiModeManager.MODE_NIGHT_YES
+        Theme.LikePhone -> UiModeManager.MODE_NIGHT_AUTO
+    }

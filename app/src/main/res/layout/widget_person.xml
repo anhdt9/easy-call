@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FamilyPhotos draws all of it. This id together with clipToOutline keeps the home screen from rounding the
+     corners, which would cut off the ends of a long name. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToOutline="true"
+    android:foreground="@drawable/widget_touch"
+    android:scaleType="centerInside"
+    android:src="@drawable/widget_someone"
+    tools:ignore="ContentDescription"
+    tools:targetApi="31" />

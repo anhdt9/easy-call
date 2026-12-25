@@ -6,9 +6,29 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 
+/** Which look the app takes. [key] is the name it is stored under. */
+enum class Theme(val key: String) {
+    Light("light"),
+    Dark("dark"),
+
+    /** Whichever the phone has at the moment. */
+    LikePhone("phone"),
+}
+
 class Settings(context: Context) {
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val notBackedUp = context.noBackupFilesDir
+
+    private val _theme = MutableStateFlow(
+        prefs.getString(THEME, null).let { key -> Theme.entries.find { it.key == key } } ?: Theme.LikePhone
+    )
+
+    val theme: StateFlow<Theme> = _theme.asStateFlow()
+
+    fun setTheme(theme: Theme) {
+        _theme.value = theme
+        prefs.edit().putString(THEME, theme.key).apply()
+    }
 
     private val _recentCount = MutableStateFlow(prefs.getInt(RECENT_COUNT, 5))
 
@@ -86,6 +106,7 @@ class Settings(context: Context) {
 
     companion object {
         const val MAX_RECENT = 30
+        private const val THEME = "theme"
         private const val RECENT_COUNT = "recent_count"
         private const val SHOWN_COUNT = "shown_count"
         private const val SPLIT_HEIGHT = "split_height"

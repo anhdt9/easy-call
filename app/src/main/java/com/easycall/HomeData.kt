@@ -1,6 +1,5 @@
 package com.easycall
 
-import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.ContentResolver
 import android.content.Context
@@ -18,7 +17,6 @@ import com.easycall.data.CallDay
 import com.easycall.data.Caller
 import com.easycall.data.ContactItem
 import com.easycall.data.HelpCalls
-import com.easycall.data.Settings
 import com.easycall.data.Sim
 import com.easycall.data.StrangerCalls
 import com.easycall.data.buildContactBook
@@ -51,6 +49,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transform
@@ -63,10 +62,10 @@ import kotlinx.coroutines.withContext
  * Everything the screen shows, loaded once and then kept current for as long as the process lives.
  * With [ReadyService] running that is always, so opening the app finds its lists ready.
  */
-class HomeData(app: Application) {
+class HomeData(app: EasyCallApp) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val resolver = app.contentResolver
-    val settings = Settings(app)
+    val settings = app.settings
     val caller = Caller(app)
     private val helpCalls = HelpCalls(app)
     private val strangerCalls = StrangerCalls(app)
@@ -96,11 +95,23 @@ class HomeData(app: Application) {
             groupByDay(calls, count, sims, book, ::displayNumber)
         }.stateIn(scope, SharingStarted.Eagerly, null)
 
+    val photos = FamilyPhotos(app)
+    private val photoChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
     init {
         scope.launch {
             recents.first { it != null }
             Log.i("EasyCall", "Lists ready ${SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime()} ms after process start")
         }
+        scope.launch(Dispatchers.IO) {
+            combine(contacts.filterNotNull(), photoChanges.onStart { emit(Unit) }) { contacts, _ -> contacts }
+                .collect(photos::draw)
+        }
+    }
+
+    /** After a [FamilyWidget] has been added, or got a new size or another person. */
+    fun redrawPhotos() {
+        photoChanges.tryEmit(Unit)
     }
 
     /**

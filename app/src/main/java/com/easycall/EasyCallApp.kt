@@ -13,8 +13,12 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Process
 import android.os.UserManager
+import com.easycall.data.Settings
 
 class EasyCallApp : Application() {
+    /** Like [data], only for a phone that has been unlocked. */
+    val settings by lazy { Settings(this) }
+
     /**
      * Starts loading on first use, so only touch it once [hasPermissions] is true and the phone has
      * been unlocked since it was switched on.
@@ -48,6 +52,8 @@ class EasyCallApp : Application() {
 }
 
 val Context.homeData: HomeData get() = (applicationContext as EasyCallApp).data
+
+val Context.settings: Settings get() = (applicationContext as EasyCallApp).settings
 
 val neededPermissions = arrayOf(READ_CONTACTS, READ_CALL_LOG, READ_PHONE_STATE, CALL_PHONE)
 

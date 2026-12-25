@@ -125,7 +125,7 @@ fun Keypad(
             Spacer(
                 Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.7f))
+                    .background(Colors.Shade)
                     .clickable(interactionSource = null, indication = null, onClick = onClose)
                     .semantics { contentDescription = "Đóng bàn phím số" }
             )
@@ -227,7 +227,7 @@ private fun TypedNumber(
 @Composable
 private fun SideKey(label: String, glyph: ImageBitmap, modifier: Modifier, onHold: (() -> Unit)? = null, onPress: () -> Unit) =
     Spacer(modifier.size(56.dp).key(label, onHold, onPress) { held ->
-        if (held) drawCircle(Colors.Line, 26.dp.toPx())
+        if (held) drawCircle(Colors.KeyHeld, 26.dp.toPx())
         drawCentered(glyph)
     })
 
@@ -236,7 +236,7 @@ private fun SideKey(label: String, glyph: ImageBitmap, modifier: Modifier, onHol
 private fun Key(digit: Char, letters: String?, modifier: Modifier, onHold: (() -> Unit)?, onPress: () -> Unit) {
     Column(
         modifier.height(70.dp).key(digit.toString(), onHold, onPress) { held ->
-            drawRoundRect(if (held) Colors.Line else Color.Black, cornerRadius = CornerRadius(18.dp.toPx()))
+            drawRoundRect(if (held) Colors.KeyHeld else Colors.Key, cornerRadius = CornerRadius(18.dp.toPx()))
         },
         Arrangement.Center,
         Alignment.CenterHorizontally,

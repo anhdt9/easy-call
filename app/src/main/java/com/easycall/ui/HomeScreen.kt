@@ -59,6 +59,7 @@ fun HomeScreen(
     data: HomeData,
     canBlock: Boolean,
     onAllowBlocking: () -> Unit,
+    onAddWidget: () -> Unit,
     onSave: (String) -> Unit,
     onAddContact: (String) -> Unit,
     onShown: () -> Unit,
@@ -154,7 +155,7 @@ fun HomeScreen(
             },
             onAddContact, onClose = { keypadOpen = false },
         )
-        SettingsPage(settingsOpen, data.settings, canBlock, onAllowBlocking, onClose = { settingsOpen = false })
+        SettingsPage(settingsOpen, data.settings, canBlock, onAllowBlocking, onAddWidget, onClose = { settingsOpen = false })
     }
 }
 

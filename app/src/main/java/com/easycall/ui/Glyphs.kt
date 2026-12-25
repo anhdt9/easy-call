@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import com.easycall.data.CallKind
 
 /**
- * Every icon, drawn once at its final size and then shared by all rows. Scrolling only ever puts
- * ready-made pictures on screen.
+ * Every icon, drawn once at its final size and in the colors of the current [Look], and then shared by
+ * all rows. Scrolling only ever puts ready-made pictures on screen.
  */
 @Immutable
 class Glyphs(density: Density) {
@@ -67,7 +67,7 @@ val LocalGlyphs = staticCompositionLocalOf<Glyphs> { error("No glyphs") }
 @Composable
 fun rememberGlyphs(): Glyphs {
     val density = LocalDensity.current
-    return remember(density) { Glyphs(density) }
+    return remember(density, Look.current) { Glyphs(density) }
 }
 
 private fun Density.line(path: String, color: Color, stroke: Float = 2.5f) = draw(path, 28.dp, color, stroke)

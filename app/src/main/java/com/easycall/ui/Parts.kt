@@ -44,6 +44,25 @@ import com.easycall.data.Place
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
+/** The top of a page that lies over another one. */
+@Composable
+fun PageHeader(title: String, onClose: () -> Unit) {
+    val back = LocalGlyphs.current.back
+    Row(
+        Modifier.fillMaxWidth().padding(start = 6.dp, end = 26.dp, top = 6.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(
+            Modifier
+                .size(56.dp)
+                .clickable(interactionSource = null, indication = PressGlow(26.dp), role = Role.Button, onClick = onClose)
+                .semantics { contentDescription = "Quay lại" }
+                .drawBehind { drawCentered(back) }
+        )
+        BasicText(title, Modifier.semantics { heading() }, style = Texts.Title)
+    }
+}
+
 /** Grey line above a group: a day, a letter, or the favorites. */
 @Composable
 fun GroupHeading(text: String, modifier: Modifier = Modifier, icon: ImageBitmap? = null) {
@@ -60,11 +79,11 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier, icon: ImageBitmap?
 }
 
 /** A row of a rounded group. [lineStart] is where the line that parts it from the row above begins. */
-fun Modifier.groupRow(place: Place, lineStart: Dp): Modifier = this
+fun Modifier.groupRow(place: Place, lineStart: Dp, color: Color = Colors.Card): Modifier = this
     .fillMaxWidth()
     .padding(horizontal = Sizes.CardMargin)
     .heightIn(min = Sizes.RowHeight)
-    .background(Colors.Card, groupShapes.getValue(place))
+    .background(color, groupShapes.getValue(place))
     .drawBehind { if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart) }
 
 private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
@@ -130,8 +149,9 @@ fun DrawScope.drawCentered(image: ImageBitmap, alpha: Float = 1f) =
 fun Modifier.fadeEdges(top: () -> Float = { 0f }, bottom: () -> Float = { 0f }): Modifier = drawWithCache {
     val height = 28.dp.toPx()
     val area = Size(size.width, height)
-    val fromTop = Brush.verticalGradient(listOf(Colors.Background, Color.Transparent), 0f, height)
-    val toBottom = Brush.verticalGradient(listOf(Color.Transparent, Colors.Background), 0f, height)
+    val clear = Colors.Background.copy(alpha = 0f)
+    val fromTop = Brush.verticalGradient(listOf(Colors.Background, clear), 0f, height)
+    val toBottom = Brush.verticalGradient(listOf(clear, Colors.Background), 0f, height)
     onDrawWithContent {
         drawContent()
         drawRect(fromTop, size = area, alpha = top().coerceIn(0f, 1f))
@@ -141,7 +161,7 @@ fun Modifier.fadeEdges(top: () -> Float = { 0f }, bottom: () -> Float = { 0f }):
     }
 }
 
-/** Brightens a round button while it is held down. */
+/** Marks a round button while it is held down. */
 data class PressGlow(private val radius: Dp) : IndicationNodeFactory {
     override fun create(interactionSource: InteractionSource): DelegatableNode =
         PressGlowNode(interactionSource, radius)
@@ -157,7 +177,7 @@ private class PressGlowNode(
         coroutineScope.launch {
             source.interactions.collectLatest {
                 when (it) {
-                    is PressInteraction.Press -> glow.animateTo(0.3f, tween(60))
+                    is PressInteraction.Press -> glow.animateTo(1f, tween(60))
                     is PressInteraction.Release, is PressInteraction.Cancel -> glow.animateTo(0f, tween(300))
                 }
             }
@@ -166,6 +186,6 @@ private class PressGlowNode(
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        if (glow.value > 0f) drawCircle(Color.White, radius.toPx(), alpha = glow.value)
+        if (glow.value > 0f) drawCircle(Colors.Glow, radius.toPx(), alpha = glow.value)
     }
 }
