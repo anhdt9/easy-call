@@ -1,6 +1,12 @@
 package com.easycall.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,22 +18,31 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.easycall.Part
 import com.easycall.data.ContactItem
+import com.easycall.data.LetterIndex
 import com.easycall.value
 
 /**
  * Those called [often], then the favorites, then everybody else by letter. Only the rows on screen exist. The
  * list begins behind the calls, [behind] pixels above its first title. A title stays in sight at the top for as
- * long as something below it does.
+ * long as something below it does. Once that is the title of the contacts, the [LetterBar] comes.
  */
 @Composable
 fun ContactsCard(
@@ -42,34 +57,49 @@ fun ContactsCard(
     onCall: (ContactItem.Person) -> Unit,
 ) {
     val items = contacts.value.orEmpty()
-    LazyColumn(
-        modifier
-            .fillMaxSize()
-            .fadeEdges(below = { list.below }),
-        state = list,
-        contentPadding = PaddingValues(bottom = 96.dp), // The last one can be scrolled clear of the keypad button.
-    ) {
-        // Never without any height, or the list would not count it as its start.
-        item(key = "behind") { Layout { _, _ -> layout(0, maxOf(1, behind())) {} } }
-        if (often.isNotEmpty()) {
-            stickyHeader(key = "often title") { Title("Hay gọi") }
-            item(key = "often") { OftenCard(often, onCall) }
-        }
-        stickyHeader(key = "title") {
-            val glyphs = LocalGlyphs.current
-            Title("Danh bạ") {
-                RoundButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
-                RoundButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
+    val index = remember(items) { LetterIndex(items) }
+    val titleAt = if (often.isEmpty()) 1 else 3
+    var titleHeight by remember { mutableIntStateOf(0) }
+    val isAmongContacts by remember(list, titleAt) { derivedStateOf { list.firstVisibleItemIndex >= titleAt } }
+    val hasBar = index.isUseful && isAmongContacts
+    val room = if (index.isUseful) LetterBarWidth else Sizes.Margin
+    val free = with(LocalDensity.current) { (room - Sizes.Margin).toPx() }
+    val barShown = animateFloatAsState(if (hasBar) 1f else 0f, tween(200))
+    val wider = remember(free) { { free * (1 - barShown.value) } }
+    Box(modifier) {
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .fadeEdges(below = { list.below }),
+            state = list,
+            contentPadding = PaddingValues(bottom = 80.dp), // The last one can be scrolled clear of the keypad button.
+        ) {
+            // Never without any height, or the list would not count it as its start.
+            item(key = "behind") { Layout { _, _ -> layout(0, maxOf(1, behind())) {} } }
+            if (often.isNotEmpty()) {
+                stickyHeader(key = "often title") { Title("Hay gọi") }
+                item(key = "often") { OftenCard(often, onCall) }
             }
-        }
-        if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
-        items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
-            when (item) {
-                is ContactItem.Heading -> GroupHeading(item, belowTitle = item == items[0])
-                is ContactItem.Person -> PersonRow(item, Modifier.groupRow(item.place, lineStart = Sizes.NameStart)) {
-                    CallButton("Gọi ${item.title}") { onCall(item) }
+            stickyHeader(key = "title") {
+                val glyphs = LocalGlyphs.current
+                Title("Danh bạ", Modifier.onSizeChanged { titleHeight = it.height }) {
+                    RoundButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
+                    RoundButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
                 }
             }
+            if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
+            items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
+                when (item) {
+                    is ContactItem.Heading -> GroupHeading(item, belowTitle = item == items[0])
+                    is ContactItem.Person -> PersonRow(item, Modifier.groupRow(item.place, lineStart = Sizes.NameStart, room, wider)) {
+                        Box(Modifier.graphicsLayer { translationX = wider() }) { CallButton("Gọi ${item.title}") { onCall(item) } }
+                    }
+                }
+            }
+        }
+        AnimatedVisibility(hasBar, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+            val top = with(LocalDensity.current) { titleHeight.toDp() }
+            LetterBar(index, list, first = titleAt + 1, covered = titleHeight, Modifier.padding(top = top, bottom = 10.dp))
         }
     }
 }
@@ -84,9 +114,9 @@ fun NoContacts(contacts: Part<List<ContactItem>>, onAllow: () -> Unit) = when (c
 }
 
 @Composable
-private fun Title(text: String, buttons: (@Composable () -> Unit)? = null) {
+private fun Title(text: String, modifier: Modifier = Modifier, buttons: (@Composable () -> Unit)? = null) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .background(Colors.Background)
             .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,

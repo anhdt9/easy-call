@@ -56,7 +56,7 @@ private fun Density.tileHeight(): Dp = 70.dp + Letters.toDp() * (LINE * 2)
 fun Density.roomForOften(people: Int): Dp {
     val title = 18.dp + Texts.Section.lineHeight.toDp()
     val rows = (people + IN_A_ROW - 1) / IN_A_ROW
-    return title + (tileHeight() + Gap) * rows + 60.dp + 78.dp
+    return title + (tileHeight() + Gap) * rows + 60.dp + 66.dp
 }
 
 /** The people this phone talks with most, each on a tile. All of it is one button that calls. */

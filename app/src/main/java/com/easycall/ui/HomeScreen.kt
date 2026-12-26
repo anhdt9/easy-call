@@ -173,8 +173,14 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
         // In the middle, because at the side it would cover one of the call buttons.
         KeypadButton(
             keypadButtonShown,
-            Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 16.dp),
+            Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 4.dp),
         ) { keypadOpen = true }
+        // Next to it, on the side of the pictures, and there at the same times.
+        ToTopButton(
+            keypadButtonShown && contactList.canScrollBackward,
+            Modifier.align(Alignment.BottomStart).systemBarsPadding().padding(start = 10.dp, bottom = 4.dp),
+            onClick = glide::toStart,
+        )
         Keypad(
             keypadOpen, sims,
             onCall = { number, sim ->

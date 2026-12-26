@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import android.view.SoundEffectConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -80,14 +81,34 @@ import com.easycall.data.Sim
 import com.easycall.data.Typed
 import com.easycall.data.displayTyped
 
-/** Floats over the contacts and opens the [Keypad]. */
+/** What floats over the contacts comes from below, and goes there again. */
 @Composable
-fun KeypadButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) = AnimatedVisibility(
+private fun Floating(visible: Boolean, modifier: Modifier, content: @Composable AnimatedVisibilityScope.() -> Unit) = AnimatedVisibility(
     visible,
     modifier,
     enter = fadeIn() + slideInVertically(spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMediumLow)) { it * 3 / 2 },
     exit = fadeOut() + slideOutVertically { it * 3 / 2 },
-) {
+    content = content,
+)
+
+/** Goes back to the start of the lists. As high as the [KeypadButton], and in the same colors. */
+@Composable
+fun ToTopButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) = Floating(visible, modifier) {
+    val arrow = LocalGlyphs.current.toTop
+    Spacer(
+        Modifier
+            .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "Lên đầu danh sách" }
+            .shadow(10.dp, RoundedCornerShape(29.dp))
+            .background(Colors.Pill, RoundedCornerShape(29.dp))
+            .size(58.dp)
+            .drawBehind { drawIcon(arrow, Colors.OnPill) }
+    )
+}
+
+/** Floats over the contacts and opens the [Keypad]. */
+@Composable
+fun KeypadButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) = Floating(visible, modifier) {
     val keys = LocalGlyphs.current.keys
     val density = LocalDensity.current
     val shape = RoundedCornerShape(29.dp)
@@ -347,7 +368,7 @@ private fun Modifier.key(label: String, hold: Hold?, onPress: () -> Unit, draw: 
 /** One for each SIM. A phone without any still reaches the ambulance, so there is always a button. */
 @Composable
 private fun CallButtons(sims: List<Sim>?, enabled: Boolean, onCall: (Sim?) -> Unit) = Column(
-    Modifier.padding(top = 12.dp, bottom = 14.dp),
+    Modifier.padding(top = 12.dp, bottom = 5.dp),
     Arrangement.spacedBy(6.dp),
     Alignment.CenterHorizontally,
 ) {

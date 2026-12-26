@@ -35,6 +35,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
@@ -122,6 +123,20 @@ fun Modifier.groupRow(place: Place, lineStart: Dp, color: Color = Colors.Card): 
     .heightIn(min = Sizes.RowHeight)
     .background(color, groupShapes.getValue(place))
     .drawBehind { if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart) }
+
+/**
+ * The same with [room] for something else next to it. As long as that is not there, the row is drawn [wider] by so
+ * many pixels. That can change from frame to frame, because nothing has to be laid out again.
+ */
+fun Modifier.groupRow(place: Place, lineStart: Dp, room: Dp, wider: () -> Float): Modifier = this
+    .fillMaxWidth()
+    .padding(start = Sizes.Margin, end = room)
+    .heightIn(min = Sizes.RowHeight)
+    .drawBehind {
+        val whole = Size(size.width + wider(), size.height)
+        drawOutline(groupShapes.getValue(place).createOutline(whole, layoutDirection, this), Colors.Card)
+        if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart, end = 14.dp - wider().toDp())
+    }
 
 private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
     mapOf(
