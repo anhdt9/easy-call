@@ -41,6 +41,8 @@ data class LoggedCall(
     val line: Line,
     /** For a blocked call: that it was not this app, so that this app cannot let it ring the next time either. */
     val blockedByOthers: Boolean = false,
+    /** For a missed call: that nobody has seen it yet, in whichever app. */
+    val isNew: Boolean = false,
 )
 
 /** For a call that this app has blocked: whether its number can be saved, which lets it ring the next time, or has been. */
@@ -103,6 +105,8 @@ fun readCallLog(
         Calls.PHONE_ACCOUNT_COMPONENT_NAME,
         Calls.BLOCK_REASON,
         Calls.CALL_SCREENING_COMPONENT_NAME,
+        Calls.NEW,
+        Calls.IS_READ,
     )
     val newest = Calls.CONTENT_URI.buildUpon()
         .appendQueryParameter(Calls.LIMIT_PARAM_KEY, (if (hiddenStarts.isEmpty()) limit else 5 * limit).toString())
@@ -123,6 +127,7 @@ fun readCallLog(
                     seconds = cursor.getLong(6),
                     line = Line(component = cursor.getString(8), id = cursor.getString(7)),
                     blockedByOthers = isBlockedByOthers(cursor.getInt(9), cursor.getString(10), appId),
+                    isNew = (cursor.isNull(11) || cursor.getInt(11) != 0) && cursor.getInt(12) == 0,
                 )
                 add(call)
                 if (!call.cameFromOneOf(hiddenStarts)) count++

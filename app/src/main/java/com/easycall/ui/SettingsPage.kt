@@ -1,5 +1,7 @@
 package com.easycall.ui
 
+import android.Manifest.permission.READ_CALL_LOG
+import android.Manifest.permission.READ_CONTACTS
 import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -160,12 +162,35 @@ fun RowScope.Choice(
 private fun OtherSettings(settings: Settings, actions: HomeActions) {
     val glyphs = LocalGlyphs.current
     val ringsLoudly by settings.ringsLoudly.collectAsState()
+    val missing = actions.missingRingPermissions
+    val title = "Người quen gọi là reo to"
     GroupHeading("Khác")
     Card {
-        SwitchRow(
-            glyphs.bell, "Người quen gọi là reo to", ringsLoudly, "Số trong danh bạ, kể cả khi máy tắt chuông",
-            hasLine = false, onChange = settings::setRingsLoudly,
-        )
+        if (missing.isEmpty()) {
+            SwitchRow(
+                glyphs.bell, title, ringsLoudly, "Số trong danh bạ, kể cả khi máy tắt chuông",
+                hasLine = false, onChange = settings::setRingsLoudly,
+            )
+        } else {
+            val needs = missing.joinToString(", ") {
+                when (it) {
+                    READ_CONTACTS -> "danh bạ"
+                    READ_CALL_LOG -> "nhật ký cuộc gọi"
+                    else -> "trạng thái điện thoại"
+                }
+            }
+            val status = if (ringsLoudly) "Chưa thể reo to" else "Đang tắt"
+            LinkRow(
+                glyphs.bell, title, "$status. Bấm để cho phép xem $needs.",
+                hasLine = false, isAlert = ringsLoudly, onClick = actions::allowLoudRing,
+            )
+        }
+        if (!actions.mayNotify) {
+            LinkRow(
+                glyphs.phone, "Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.",
+                isAlert = true, onClick = actions::allowNotifying,
+            )
+        }
         LinkRow(
             glyphs.picture, "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
             onClick = actions::addWidget,

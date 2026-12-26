@@ -114,6 +114,7 @@ class HomeData(private val app: EasyCallApp) {
     private val helpCalls = HelpCalls(app)
     private val strangerCalls = StrangerCalls(app)
     private val oftenCalled = OftenCalled(app)
+    private val missedCalls = MissedCalls(app)
     private val saving = Mutex()
     private val refreshes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     private val mayReadContacts = MutableStateFlow(app.may(READ_CONTACTS))
@@ -214,6 +215,13 @@ class HomeData(private val app: EasyCallApp) {
                 // While they load, the pictures drawn before are still the best there is.
                 if (it !is Part.Loading) photos.draw(it.value)
             }
+        }
+        scope.launch(Dispatchers.IO) {
+            combine(log, book, hiddenStarts, isSeen) { log, book, starts, isSeen ->
+                if (log !is Part.Ready || book is Part.Loading) return@combine
+                val contacts = book.value ?: ContactBook(emptyList())
+                missedCalls.update(log.value.withoutStarts(if (book is Part.Ready) starts else emptyList(), contacts), contacts, isSeen)
+            }.collect()
         }
         scope.launch {
             if (oftenCalled.isCounted) delay(5_000) // Not urgent then. Opening the app comes first.

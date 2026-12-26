@@ -1,12 +1,14 @@
 package com.easycall
 
 import android.Manifest.permission.CALL_PHONE
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_CALL_LOG
 import android.Manifest.permission.READ_CONTACTS
 import android.Manifest.permission.READ_PHONE_STATE
 import android.Manifest.permission.WRITE_CALL_LOG
 import android.Manifest.permission.WRITE_CONTACTS
 import android.annotation.SuppressLint
+import android.app.NotificationManager
 import android.app.UiModeManager
 import android.app.role.RoleManager
 import android.app.role.RoleManager.ROLE_CALL_SCREENING
@@ -20,8 +22,10 @@ import android.os.SystemClock
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Intents.Insert
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
 import android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+import android.provider.Settings.EXTRA_APP_PACKAGE
 import android.telecom.TelecomManager
 import android.util.Log
 import android.view.View
@@ -49,6 +53,10 @@ class MainActivity : LookActivity(), HomeActions {
     private var explains by mutableStateOf(false)
     private var blocker by mutableStateOf(Blocker.Works)
     private var mayCall by mutableStateOf(true)
+    override var missingRingPermissions by mutableStateOf(emptyList<String>())
+        private set
+    override var mayNotify by mutableStateOf(true)
+        private set
     private var contentShown = false
     private var askedAt = 0L
     private val roles by lazy { getSystemService(RoleManager::class.java) }
@@ -60,6 +68,7 @@ class MainActivity : LookActivity(), HomeActions {
             if (answers.isEmpty() && settings.isFirstTime("permissions_cut_short")) return@registerForActivityResult
             // From now on every part of the app says for itself what it is missing.
             settings.isFirstTime(PERMISSIONS)
+            settings.isFirstTime(NOTICES) // Was among them.
             explains = false
         } else if (refused.isNotEmpty() && wasInstant() && refused.none(::shouldShowRequestPermissionRationale)) {
             openAppSettings()
@@ -116,6 +125,8 @@ class MainActivity : LookActivity(), HomeActions {
         homeData.refresh()
         ReadyService.start(this)
         mayCall = may(CALL_PHONE) && may(READ_PHONE_STATE)
+        missingRingPermissions = missingLoudRingPermissions(::may)
+        mayNotify = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         blocker = when {
             !roles.isRoleAvailable(ROLE_CALL_SCREENING) -> Blocker.Impossible
             !roles.isRoleHeld(ROLE_CALL_SCREENING) -> Blocker.NotChosen
@@ -141,7 +152,7 @@ class MainActivity : LookActivity(), HomeActions {
         }
     }
 
-    /** Two questions, each asked once. The second one waits until this screen is back in front. */
+    /** Three questions, each asked once. The next one waits until this screen is back in front. */
     @SuppressLint("BatteryLife")
     private fun askTheRest() {
         val runsFreely = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
@@ -151,6 +162,8 @@ class MainActivity : LookActivity(), HomeActions {
             open(Intent(ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri()))
         } else if (wantsToBlock && blocker == Blocker.NotChosen && settings.isFirstTime("asked_to_block")) {
             allowBlocking()
+        } else if (!mayNotify && may(READ_CALL_LOG) && settings.isFirstTime(NOTICES)) {
+            allowNotifying()
         }
     }
 
@@ -164,6 +177,16 @@ class MainActivity : LookActivity(), HomeActions {
     override fun allowContacts() = ask(READ_CONTACTS)
 
     override fun allowCalling() = ask(CALL_PHONE, READ_PHONE_STATE)
+
+    override fun allowLoudRing() = ask(*missingRingPermissions.toTypedArray())
+
+    /** For the number on the app's icon, see [MissedCalls]. */
+    override fun allowNotifying() =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !may(POST_NOTIFICATIONS)) {
+            ask(POST_NOTIFICATIONS)
+        } else {
+            open(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, packageName))
+        }
 
     /** Asks the user to pick this app as the one that blocks calls. The phone app stays the same. */
     override fun allowBlocking() {
@@ -239,6 +262,7 @@ class MainActivity : LookActivity(), HomeActions {
 
     private companion object {
         const val PERMISSIONS = "asked_permissions"
+        const val NOTICES = "asked_to_notify"
     }
 }
 

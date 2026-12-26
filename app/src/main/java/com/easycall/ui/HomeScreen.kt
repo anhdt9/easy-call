@@ -55,6 +55,10 @@ interface HomeActions {
     fun allowCallLog()
     fun allowContacts()
     fun allowCalling()
+    val missingRingPermissions: List<String>
+    fun allowLoudRing()
+    val mayNotify: Boolean
+    fun allowNotifying()
     fun allowBlocking()
     fun openBlockedNumbers()
     fun addWidget()

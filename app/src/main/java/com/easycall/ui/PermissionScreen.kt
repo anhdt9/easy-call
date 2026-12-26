@@ -1,5 +1,6 @@
 package com.easycall.ui
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +32,7 @@ import com.easycall.data.Face
 @Composable
 fun PermissionScreen(onAllow: () -> Unit) {
     val glyphs = LocalGlyphs.current
+    val questions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) 4 else 3 // The last one is about notifications.
     Column(
         Modifier.fillMaxSize().background(Colors.Background).safeDrawingPadding().padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.Center,
@@ -54,8 +56,9 @@ fun PermissionScreen(onAllow: () -> Unit) {
                 Reason(glyphs.people, "Hiện danh bạ")
                 Reason(glyphs.clock, "Hiện các cuộc gọi gần đây")
                 Reason(glyphs.call, "Gọi ngay khi bấm nút xanh")
+                Reason(glyphs.bell, "Báo khi có cuộc gọi nhỡ")
             }
-            BasicText("Điện thoại sẽ hỏi 3 lần. Mỗi lần hãy bấm “Cho phép”.", style = Texts.Body)
+            BasicText("Điện thoại sẽ hỏi $questions lần. Mỗi lần hãy bấm “Cho phép”.", style = Texts.Body)
         }
         WideButton("Tiếp tục", onClick = onAllow)
         Spacer(Modifier.height(18.dp))

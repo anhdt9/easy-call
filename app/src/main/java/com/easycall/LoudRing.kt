@@ -58,6 +58,7 @@ class LoudRing(private val context: Context) {
     @Synchronized
     fun onRinging(number: String) {
         if (job?.isActive == true || !context.settings.ringsLoudly.value) return
+        if (missingLoudRingPermissions(context::may).isNotEmpty()) return
         job = scope.launch {
             try {
                 if (context.homeData.isInContacts(number)) helpToBeHeard()
