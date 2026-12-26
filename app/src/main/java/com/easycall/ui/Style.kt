@@ -53,6 +53,10 @@ class Palette(private val isDark: Boolean) {
     /** Behind everybody without a photo, and what is written or drawn there. */
     val Quiet = pick(0xFF33363F, 0xFFE4E6EC)
     val OnQuiet = pick(0xFFD0D3DD, 0xFF4A4D5A)
+
+    /** Behind the people called most, so that they are the first to be seen, and behind each of their pictures. */
+    val Often = pick(0xFF1B2856, 0xFFDAE5FF)
+    val OftenFace = pick(0xFF39487F, 0xFFFFFFFF)
     val Text = pick(0xFFFFFFFF, 0xFF0C0D12)
     val Dim = pick(0xFFAEB1BE, 0xFF575A69)
     val Hint = pick(0xFF9296A5, 0xFF6C7080)

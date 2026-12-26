@@ -38,6 +38,8 @@ class LookTest {
                 check("$name: white letters on $button", Color.White, color, 4.5f)
             }
             check("$name: initials and icons on their quiet ground", OnQuiet, Quiet, 4.5f)
+            check("$name: names of those called most", Text, Often, 7f)
+            check("$name: initials of those called most", OnQuiet, OftenFace, 4.5f)
             check("$name: number of a SIM", Background, Dim, 4.5f)
         }
     }

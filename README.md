@@ -4,13 +4,13 @@
 
 Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
 
-Phiên bản hiện tại: **3.0** (versionCode 18).
+Phiên bản hiện tại: **3.1** (versionCode 19).
 
 ## Tính năng
 
 **Màn hình chính**
 - Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, cuộc gọi nhỡ màu đỏ, số bị app chặn có nút Lưu để lần sau gọi được.
-- Hay gọi: 8 người gọi nhiều nhất, chạm vào ảnh là gọi, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
+- Hay gọi: 8 người gọi nhiều nhất trên nền xanh, ảnh có dấu gọi màu xanh, chạm là gọi ngay, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
 - Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh. Chạm vào phần cuộc gọi phía trên để về đầu. Số điện thoại chỉ hiện khi có nhiều người trùng tên.
 - Bàn phím số, chọn được SIM khi máy có hai SIM.
 

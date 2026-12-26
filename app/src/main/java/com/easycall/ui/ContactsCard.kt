@@ -60,7 +60,7 @@ fun ContactsCard(
     val items = contacts.value.orEmpty()
     val index = remember(items) { LetterIndex(items) }
     val namesakes = remember(items) { namesakesIn(items) }
-    val titleAt = if (often.isEmpty()) 1 else 3
+    val titleAt = if (often.isEmpty()) 1 else 2
     var titleHeight by remember { mutableIntStateOf(0) }
     val isAmongContacts by remember(list, titleAt) { derivedStateOf { list.firstVisibleItemIndex >= titleAt } }
     val hasBar = index.isUseful && isAmongContacts
@@ -78,13 +78,10 @@ fun ContactsCard(
         ) {
             // Never without any height, or the list would not count it as its start.
             item(key = "behind") { Layout { _, _ -> layout(0, maxOf(1, behind())) {} } }
-            if (often.isNotEmpty()) {
-                stickyHeader(key = "often title") { Title("Hay gọi") }
-                item(key = "often") { OftenCard(often, onCall) }
-            }
+            if (often.isNotEmpty()) item(key = "often") { OftenCard(often, onCall) }
             stickyHeader(key = "title") {
                 val glyphs = LocalGlyphs.current
-                Title("Danh bạ", Modifier.onSizeChanged { titleHeight = it.height }) {
+                Title(Modifier.onSizeChanged { titleHeight = it.height }) {
                     HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
                     HeaderButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
                 }
@@ -116,20 +113,18 @@ fun NoContacts(contacts: Part<List<ContactItem>>, onAllow: () -> Unit) = when (c
 }
 
 @Composable
-private fun Title(text: String, modifier: Modifier = Modifier, buttons: (@Composable () -> Unit)? = null) {
+private fun Title(modifier: Modifier, buttons: @Composable () -> Unit) {
     Row(
         modifier
             .fillMaxWidth()
             .background(Colors.Background)
             .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,
             .semantics(mergeDescendants = true) { heading() } // and those from being read out.
-            .padding(start = Sizes.Edge, end = HeaderEnd)
-            // The buttons bring their own space.
-            .padding(top = if (buttons == null) 18.dp else 6.dp, bottom = if (buttons == null) 8.dp else 0.dp),
+            .padding(start = Sizes.Edge, top = 6.dp, end = HeaderEnd),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText(text, Modifier.weight(1f), style = Texts.Section)
-        buttons?.invoke()
+        BasicText("Danh bạ", Modifier.weight(1f), style = Texts.Section)
+        buttons()
     }
 }
 

@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -67,12 +68,12 @@ class Pictures(private val context: Context) {
 
     /** A square with round corners for somebody without a photo. Initials are not in it, only what goes behind them. */
     @Synchronized
-    fun avatar(portrait: Portrait, size: Int, colors: Palette = Colors): ImageBitmap {
+    fun avatar(portrait: Portrait, size: Int, colors: Palette = Colors, ground: Color = colors.Quiet): ImageBitmap {
         val face = portrait.face
         val isUnknown = face == null && portrait.initials == null
-        return made(listOf(face, isUnknown, colors.Quiet, size)) {
+        return made(listOf(face, isUnknown, ground, size)) {
             paint(size, size, corner = size * CORNER) {
-                drawColor(colors.Quiet.toArgb())
+                drawColor(ground.toArgb())
                 if (face != null) {
                     drawFace(face, left = -0.03f * size, top = -0.04f * size, size = 1.06f * size)
                 } else if (isUnknown) {
@@ -199,13 +200,13 @@ fun photoOf(photo: Photo?, width: Int, height: Int, corner: Int): State<ImageBit
 
 /** Somebody in a row. Read out is only the name next to it. */
 @Composable
-fun Avatar(portrait: Portrait, modifier: Modifier = Modifier, size: Dp = Sizes.Avatar) {
+fun Avatar(portrait: Portrait, modifier: Modifier = Modifier, size: Dp = Sizes.Avatar, ground: Color = Colors.Quiet) {
     val density = LocalDensity.current
     val pixels = with(density) { size.roundToPx() }
     val pictures = LocalPictures.current
     val photo = photoOf(portrait.photo, pixels, pixels, corner = (pixels * CORNER).toInt())
     val colors = Colors
-    val plain = remember(portrait, pixels, colors) { pictures.avatar(portrait, pixels, colors) }
+    val plain = remember(portrait, pixels, colors, ground) { pictures.avatar(portrait, pixels, colors, ground) }
     val square = modifier
         .size(size)
         .clearAndSetSemantics {}

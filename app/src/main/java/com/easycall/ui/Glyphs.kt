@@ -33,6 +33,9 @@ class Glyphs(density: Density) {
 
     /** For the rows, and for the button below the number keys. */
     val call = density.solid(HANDSET, 29.dp)
+
+    /** For the corner of a large picture. */
+    val callSmall = density.solid(HANDSET, 18.dp)
     val settings = density.solid(GEAR, 26.dp)
     val back = density.line("M15,5L8,12L15,19", 27.dp, 2.8f)
     val next = density.line("M9.5,6L15.500,12L9.5,18", 22.dp, 2.6f)
