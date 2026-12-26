@@ -37,7 +37,6 @@ sealed interface ContactItem {
         val number: String,
         val portrait: Portrait,
         val contact: String?,
-        val place: Place,
     ) : ContactItem {
         override val key get() = id
 
@@ -48,9 +47,6 @@ sealed interface ContactItem {
         val identity get() = contact ?: phoneKey(number)
     }
 }
-
-/** Where a row sits in its rounded group. */
-enum class Place { Only, First, Middle, Last }
 
 /** Everybody in the contacts: the lines of the card, and who has which number. */
 data class ContactBook(val items: List<ContactItem>) {
@@ -91,7 +87,7 @@ data class Kept(val name: String, val number: String, val row: Long = 0, val con
 
     /** For somebody who is not in the contacts any more, or not yet after the phone was switched on. */
     fun asPerson(): ContactItem.Person =
-        StoredNumber(row, realName(name, number), number, contact = contact).toPerson(Place.Only, ::displayNumber)
+        StoredNumber(row, realName(name, number), number, contact = contact).toPerson(::displayNumber)
 
     override fun toString() = if (contact == null) "$number\n$name" else "$WITH_CONTACT\n$row\n$contact\n$number\n$name"
 
@@ -178,7 +174,7 @@ fun buildContactBook(stored: List<StoredNumber>, format: (String) -> String): Co
     val items = ArrayList<ContactItem>(sorted.size + 30)
     fun addGroup(heading: ContactItem.Heading, group: List<Sortable>) {
         items += heading
-        group.forEachIndexed { i, it -> items += it.entry.toPerson(placeOf(i, group.size), format) }
+        group.mapTo(items) { it.entry.toPerson(format) }
     }
     if (favorites.isNotEmpty()) {
         addGroup(ContactItem.Heading("Yêu thích", isFavorites = true), favorites)
@@ -198,7 +194,7 @@ private data class Sortable(
         compareValuesBy(this, other, { it.section == OTHER_SECTION }, { it.entry.name == null }, { it.key })
 }
 
-private fun StoredNumber.toPerson(place: Place, format: (String) -> String): ContactItem.Person {
+private fun StoredNumber.toPerson(format: (String) -> String): ContactItem.Person {
     val shown = format(number)
     return ContactItem.Person(
         id = id,
@@ -207,15 +203,7 @@ private fun StoredNumber.toPerson(place: Place, format: (String) -> String): Con
         number = number,
         portrait = if (name == null) Portrait(photo) else portraitOf(name, photo),
         contact = contact,
-        place = place,
     )
-}
-
-fun placeOf(index: Int, size: Int): Place = when {
-    size == 1 -> Place.Only
-    index == 0 -> Place.First
-    index == size - 1 -> Place.Last
-    else -> Place.Middle
 }
 
 private const val OTHER_SECTION = "#"

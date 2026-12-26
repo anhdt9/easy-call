@@ -28,16 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.node.DelegatableNode
@@ -50,7 +45,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.easycall.data.Place
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -68,11 +62,11 @@ fun PageTitle(text: String, modifier: Modifier) = BasicText(
 @Composable
 fun PageHeader(title: String, onClose: () -> Unit, end: @Composable () -> Unit = {}) {
     Row(
-        Modifier.fillMaxWidth().padding(start = Sizes.Margin - 4.dp, end = Sizes.Margin - 4.dp, top = 6.dp, bottom = 10.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, end = HeaderEnd, top = 6.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RoundButton("Quay lại", LocalGlyphs.current.back, onClick = onClose)
-        PageTitle(title, Modifier.weight(1f).padding(horizontal = 8.dp))
+        HeaderButton("Quay lại", LocalGlyphs.current.back, onClick = onClose)
+        PageTitle(title, Modifier.weight(1f).padding(horizontal = 4.dp))
         end()
     }
 }
@@ -86,125 +80,68 @@ fun <T : Any> lastOf(value: T?): T? {
     return last[0] as T?
 }
 
-/** An icon on a small card, 48 dp wide, and touched on 56. */
+/** An icon next to a title. */
 @Composable
-fun RoundButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
+fun HeaderButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
     Modifier
-        .size(56.dp)
+        .size(HeaderButtonSide)
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }
-        .drawBehind {
-            val side = 48.dp.toPx()
-            val corner = Offset((size.width - side) / 2, (size.height - side) / 2)
-            drawRoundRect(Colors.Card, corner, Size(side, side), CornerRadius(side * CORNER))
-            drawIcon(icon, Colors.Text)
-        }
+        .drawBehind { drawIcon(icon, Colors.Text) }
 )
+
+private val HeaderButtonSide = 56.dp
+
+/** Behind the last [HeaderButton]: puts it right above the signs for calling in the rows. */
+val HeaderEnd = Sizes.Margin + (Sizes.RowEnd - HeaderButtonSide) / 2
 
 /** The words above a group: a day, a letter, or the favorites. Closer to what is above if that is only a title. */
 @Composable
-fun GroupHeading(text: String, belowTitle: Boolean = false, icon: ImageBitmap? = null) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin, top = if (belowTitle) 1.dp else 12.dp, bottom = 7.dp)
-            .semantics { heading() },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Spacer(Modifier.padding(end = 7.dp).size(18.dp).drawBehind { drawIcon(icon, Colors.Star) })
-        BasicText(text, style = Texts.Heading)
-    }
-}
-
-/** A row of a rounded group. [lineStart] is where the line that parts it from the row above begins. */
-fun Modifier.groupRow(place: Place, lineStart: Dp, color: Color = Colors.Card): Modifier = this
-    .fillMaxWidth()
-    .padding(horizontal = Sizes.Margin)
-    .heightIn(min = Sizes.RowHeight)
-    .background(color, groupShapes.getValue(place))
-    .drawBehind { if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart) }
-
-/**
- * The same with [room] for something else next to it. As long as that is not there, the row is drawn [wider] by so
- * many pixels. That can change from frame to frame, because nothing has to be laid out again.
- */
-fun Modifier.groupRow(place: Place, lineStart: Dp, room: Dp, wider: () -> Float): Modifier = this
-    .fillMaxWidth()
-    .padding(start = Sizes.Margin, end = room)
-    .heightIn(min = Sizes.RowHeight)
-    .drawBehind {
-        val whole = Size(size.width + wider(), size.height)
-        drawOutline(groupShapes.getValue(place).createOutline(whole, layoutDirection, this), Colors.Card)
-        if (place == Place.Middle || place == Place.Last) drawTopLine(lineStart, end = 14.dp - wider().toDp())
-    }
-
-private val groupShapes: Map<Place, Shape> = Sizes.CardCorner.let { r ->
-    mapOf(
-        Place.Only to RoundedCornerShape(r),
-        Place.First to RoundedCornerShape(topStart = r, topEnd = r),
-        Place.Middle to RoundedCornerShape(0.dp),
-        Place.Last to RoundedCornerShape(bottomStart = r, bottomEnd = r),
-    )
-}
-
-fun DrawScope.drawTopLine(start: Dp, end: Dp = 14.dp) = drawLine(
-    Colors.Line,
-    Offset(start.toPx(), 0f),
-    Offset(size.width - end.toPx(), 0f),
-    strokeWidth = 1.dp.toPx(),
+fun GroupHeading(text: String, belowTitle: Boolean = false) = BasicText(
+    text,
+    Modifier
+        .padding(start = Sizes.Edge, end = Sizes.Edge, top = if (belowTitle) 2.dp else 18.dp, bottom = 4.dp)
+        .semantics { heading() },
+    style = Texts.Heading,
 )
 
-/** The green button, or a white one with a green sign for on a color. Its touch area is the whole end of the row, well beyond what can be seen of it. */
+/** The place of a row, which leaves [end] free at the right. */
+fun Modifier.row(end: Dp = Sizes.Margin): Modifier =
+    fillMaxWidth().padding(start = Sizes.Margin, end = end).heightIn(min = Sizes.RowHeight)
+
+/** The green sign for calling. Its touch area is the whole end of the row, well beyond what can be seen of it. */
 @Composable
-fun CallButton(label: String, inWhite: Boolean = false, onClick: () -> Unit) {
-    val glyphs = LocalGlyphs.current
+fun CallButton(label: String, onClick: () -> Unit) {
+    val icon = LocalGlyphs.current.call
     Spacer(
         Modifier
-            .size(CallButtonWidth, Sizes.RowHeight)
+            .size(Sizes.RowEnd, Sizes.RowHeight)
             .onCall(onClick)
             .semantics { contentDescription = label }
-            .drawBehind {
-                if (inWhite) {
-                    drawSquare(Color.White)
-                    drawIcon(glyphs.call, Colors.CallSign)
-                } else {
-                    drawCentered(glyphs.callButton)
-                }
-            }
+            .drawBehind { drawIcon(icon, Colors.Call) }
     )
 }
 
-/** In the place of the green button, and as large. */
+/** In the place of the green sign, and as large. */
 @Composable
 fun RemoveButton(label: String, onClick: () -> Unit) {
     val icon = LocalGlyphs.current.trash
     val view = LocalView.current
     Spacer(
         Modifier
-            .size(CallButtonWidth, Sizes.RowHeight)
+            .size(Sizes.RowEnd, Sizes.RowHeight)
             .clickable(interactionSource = null, indication = Springy, role = Role.Button) {
                 view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                 onClick()
             }
             .semantics { contentDescription = label }
-            .drawBehind {
-                drawSquare(Colors.Inset)
-                drawIcon(icon, Colors.Alert)
-            }
+            .drawBehind { drawIcon(icon, Colors.Alert) }
     )
-}
-
-/** What is behind the sign of a button at the end of a row. */
-private fun DrawScope.drawSquare(color: Color) {
-    val side = Sizes.CallButton.toPx()
-    drawRoundRect(color, Offset((size.width - side) / 2, (size.height - side) / 2), Size(side, side), CornerRadius(side * CORNER))
 }
 
 /** Where there is nobody to call back. */
 @Composable
-fun NoCallButton() = Spacer(Modifier.width(CallButtonWidth))
-
-private val CallButtonWidth = Sizes.CallButton + Sizes.Inset * 2
+fun NoCallButton() = Spacer(Modifier.width(Sizes.RowEnd))
 
 /** A touch that calls. It can be felt, because the phone may take a moment to show the call. */
 @Composable
@@ -218,13 +155,13 @@ fun Modifier.onCall(onClick: () -> Unit): Modifier {
 
 /** Full-width button for the main action of a page. Not green, because that means calling. */
 @Composable
-fun WideButton(text: String, color: Blend = Colors.Accent, onClick: () -> Unit) {
+fun WideButton(text: String, color: Color = Colors.Accent, onClick: () -> Unit) {
     BasicText(
         text,
         Modifier
             .fillMaxWidth()
             .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-            .blend(color, corner = 22.dp)
+            .background(color, RoundedCornerShape(22.dp))
             .padding(horizontal = 16.dp, vertical = 16.dp),
         style = Texts.Button,
     )
@@ -235,22 +172,13 @@ fun WideButton(text: String, color: Blend = Colors.Accent, onClick: () -> Unit) 
 fun Notice(text: String, button: String? = null, onClick: () -> Unit = {}) {
     Column(
         Modifier
-            .padding(horizontal = Sizes.Margin)
             .fillMaxWidth()
-            .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
-            .padding(20.dp),
+            .padding(horizontal = Sizes.Edge, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         BasicText(text, style = Texts.Body)
         if (button != null) WideButton(button, onClick = onClick)
     }
-}
-
-/** A surface in the colors of [blend]. */
-fun Modifier.blend(blend: Blend, corner: Dp): Modifier = drawWithCache {
-    val brush = blend.brush(size)
-    val radius = CornerRadius(corner.toPx())
-    onDrawBehind { drawRoundRect(brush, cornerRadius = radius) }
 }
 
 /** The pixels of a list that are hidden above what is in sight, and below it. Where they cannot be counted: very many. */

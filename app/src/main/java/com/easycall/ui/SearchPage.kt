@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -24,8 +23,6 @@ import com.easycall.Part
 import com.easycall.data.ContactItem
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.PeopleSearch
-import com.easycall.data.Place
-import com.easycall.data.placeOf
 import com.easycall.value
 
 /** Everybody in the contacts, and as soon as something is typed only those whom it fits. Here they can be changed too. */
@@ -54,7 +51,7 @@ fun SearchPage(
     // Whoever looks through the list needs its room more than the keyboard.
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
 
-    Column(Modifier.padding(start = Sizes.Margin, end = Sizes.Margin, bottom = 12.dp)) {
+    Column(Modifier.padding(start = Sizes.Edge, end = Sizes.Edge, bottom = 12.dp)) {
         Field(
             input, "Tìm trong danh bạ", "Gõ tên hoặc số",
             Modifier.focusRequester(field),
@@ -64,7 +61,7 @@ fun SearchPage(
         ) { if (typed.isNotEmpty()) IconButton("Xoá chữ đã gõ", glyphs.remove) { input.clearText(); field.requestFocus() } }
     }
     @Composable
-    fun PersonRow(person: Person, place: Place) = PersonRow(person, Modifier.groupRow(place, Sizes.NameStart)) {
+    fun PersonRow(person: Person) = PersonRow(person, Modifier.row()) {
         IconButton("Sửa ${person.title}", glyphs.pencil) { onEdit(person) }
         CallButton("Gọi ${person.title}") { onCall(person) }
     }
@@ -73,12 +70,12 @@ fun SearchPage(
             items.isEmpty() -> item { NoContacts(contacts, onAllow) }
             typed.isBlank() -> items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
                 when (item) {
-                    is ContactItem.Heading -> GroupHeading(item, belowTitle = item == items[0])
-                    is Person -> PersonRow(item, item.place)
+                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
+                    is Person -> PersonRow(item)
                 }
             }
             found.isEmpty() -> item { Notice("Không tìm thấy ai", "Thêm vào danh bạ") { onAdd(typed) } }
-            else -> itemsIndexed(found, key = { _, it -> it.id }) { i, person -> PersonRow(person, placeOf(i, found.size)) }
+            else -> items(found, key = { it.id }) { PersonRow(it) }
         }
     }
 }

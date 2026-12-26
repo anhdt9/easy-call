@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.sp
 import com.easycall.R
 
 /**
- * What the app looks like. There are only these two: [Dark] and [Light]. A color always means something: green calls,
- * red was missed, blue is chosen. Everything else stays quiet, so that the eye finds these.
+ * What the app looks like. There are only these two: [Dark] and [Light], each a plain ground with words on it. A color
+ * always means something: green calls, red was missed or is lost, blue is chosen. Everything else is black, white and grey.
  */
 class Look private constructor(val isDark: Boolean) {
     val colors = Palette(isDark)
@@ -41,58 +41,41 @@ val Texts: TextStyles get() = Look.current.texts
 
 /** Each color in the dark look and in the light one. LookTest checks that old eyes can tell them apart. */
 class Palette(private val isDark: Boolean) {
-    val Background = pick(0xFF050507, 0xFFF0F1F6) // Also in res/values/look.xml, for the launch picture.
-    val Card = pick(0xFF17181D, 0xFFFFFFFF)
+    val Background = pick(0xFF050507, 0xFFFFFFFF) // Also in res/values/look.xml, for the launch picture.
 
-    /** The sheet with the number keys. */
-    val Sheet = pick(0xFF121317, 0xFFFFFFFF)
+    /** What comes up from below: the number keys, or a question. */
+    val Sheet = pick(0xFF17181D, 0xFFFFFFFF)
 
-    /** What lies within a card or on the sheet: a key, a field, a round button. */
-    val Inset = pick(0xFF25272F, 0xFFECEEF4)
-    val InsetHeld = pick(0xFF41444F, 0xFFCDD1DE)
+    /** Behind the newest call, a field, or a button that is not the main one. */
+    val Inset = pick(0xFF24262D, 0xFFF1F2F5)
+    val InsetHeld = pick(0xFF41444F, 0xFFD9DCE4)
 
-    /** Behind everybody without a photo, and behind an icon in the settings; and what is written or drawn there. */
-    val Quiet = pick(0xFF2A3042, 0xFFE4E9F6)
-    val OnQuiet = pick(0xFFBAC8F5, 0xFF3A4F9E)
-    val Line = pick(0xFF2A2C34, 0xFFE9EAF0)
+    /** Behind everybody without a photo, and what is written or drawn there. */
+    val Quiet = pick(0xFF33363F, 0xFFE4E6EC)
+    val OnQuiet = pick(0xFFD0D3DD, 0xFF4A4D5A)
     val Text = pick(0xFFFFFFFF, 0xFF0C0D12)
     val Dim = pick(0xFFAEB1BE, 0xFF575A69)
     val Hint = pick(0xFF9296A5, 0xFF6C7080)
     val Alert = pick(0xFFFF7F94, 0xFFCB1A3E)
-    val Incoming = pick(0xFF8AABFF, 0xFF3463EE)
-    val Outgoing = pick(0xFF3FD27F, 0xFF0D8440)
-    val Rejected = pick(0xFFF2A45A, 0xFFC2570C)
-    val Star = pick(0xFFFFB938, 0xFFE58A00)
+
+    /** The sign for calling. */
+    val Call = pick(0xFF3FD27F, 0xFF0C8A45)
 
     /** The button that floats over the lists. */
     val Pill = pick(0xFFFFFFFF, 0xFF0C0D12)
     val OnPill = pick(0xFF0C0D12, 0xFFFFFFFF)
     val SwitchOff = pick(0xFF555965, 0xFFB3B7C4)
 
-    /** Over the screen while the keypad is open. */
+    /** Over the screen while something has come up from below. */
     val Shade = pick(0xB3000000, 0x80000000)
 
-    // The same in both looks. What stands on them is white.
-    val Call = Blend(Color(0xFF0B7F3F), Color(0xFF17A34F))
-    val Accent = Blend(Color(0xFF3557E6), Color(0xFF5B7DFF))
-
-    /** The people called most: the same blue as [Newest], a little brighter. */
-    val Often = Blend(Color(0xFF34509F), Color(0xFF7C98E6))
-
-    /** The card with the newest call, and the same when that was missed. */
-    val Newest = Blend(Color(0xFF2F458F), Color(0xFF4F69B8))
-    val NewestMissed = Blend(Color(0xFFAE2844), Color(0xFFD15A70))
-    val Sim1 = Color(0xFF3463EE)
-    val Sim2 = Color(0xFFC9640F)
-
-    /** On white: the sign for calling, also in both looks. */
-    val CallSign = Color(0xFF0C8F47)
+    // Whole buttons, the same in both looks. What stands on them is white.
+    val CallButton = Color(0xFF0B7F3F)
+    val Accent = Color(0xFF3557E6)
+    val Remove = Color(0xFFBE2B49)
 
     private fun pick(dark: Long, light: Long) = Color(if (isDark) dark else light)
 }
-
-/** Runs over a surface from its [bright] side to its [deep] one, on which white letters are easy to read. */
-data class Blend(val deep: Color, val bright: Color)
 
 /** Plus Jakarta Sans, see licenses. Only the letters of Vietnamese and Western names; the phone's font has all others. */
 @OptIn(ExperimentalTextApi::class)
@@ -121,28 +104,29 @@ class TextStyles(colors: Palette) {
     val Count = base.copy(fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     val Choice = base.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
 
-    // On a color.
+    // On a color, or on what stands for somebody.
     val Button = base.copy(color = Color.White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-    val Badge = base.copy(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-    val Initials = base.copy(color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em)
+    val Badge = base.copy(fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+    val Initials = base.copy(color = colors.OnQuiet, fontWeight = FontWeight.Bold, letterSpacing = (-0.03).em)
     val TileName = base.copy(
-        color = Color.White, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.025).em,
+        fontWeight = FontWeight.Bold, letterSpacing = (-0.02).em, textAlign = TextAlign.Center,
         lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     )
 }
 
 object Sizes {
+    /** From the edge of the screen to what lies on a ground of its own. */
     val Margin = 12.dp
-    val CardCorner = 30.dp
-    val RowHeight = 68.dp
 
-    /** From the edge of a card to what is in it. */
-    val Inset = 12.dp
+    /** And to all that lies on the page itself. */
+    val Edge = 24.dp
+    val Corner = 26.dp
+    val RowHeight = 66.dp
 
-    /** A picture in a row, and the button at its other end. */
+    /** A picture in a row. */
     val Avatar = 48.dp
-    val CallButton = 50.dp
+    val AvatarGap = 14.dp
 
-    /** From the edge of a card to the names, next to the pictures. */
-    val NameStart = 74.dp
+    /** The end of a row, all of which can be touched. */
+    val RowEnd = 74.dp
 }

@@ -116,7 +116,7 @@ class Pictures(private val context: Context) {
     fun prepare(portraits: List<Portrait>) = with(Density(context)) {
         for (portrait in portraits.distinct()) {
             avatar(portrait, Sizes.Avatar.roundToPx())
-            portrait.face?.let { face(it, TileFace.roundToPx()) }
+            avatar(portrait, TileFace.roundToPx())
         }
     }
 }
@@ -216,7 +216,7 @@ fun Avatar(portrait: Portrait, modifier: Modifier = Modifier, size: Dp = Sizes.A
         }
     if (portrait.face == null && portrait.initials != null) {
         // Sized for the square, not for the reader: two letters always have to fit in it.
-        val letters = Texts.Initials.copy(color = colors.OnQuiet, fontSize = with(density) { (size * 0.38f).toSp() })
+        val letters = Texts.Initials.copy(fontSize = with(density) { (size * 0.38f).toSp() })
         BasicText(portrait.initials, square.wrapContentSize(), style = letters, maxLines = 1, softWrap = false)
     } else {
         Spacer(square)

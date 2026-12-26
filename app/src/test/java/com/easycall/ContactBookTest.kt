@@ -5,7 +5,6 @@ import com.easycall.data.ContactItem.Heading
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.Kept
 import com.easycall.data.Photo
-import com.easycall.data.Place
 import com.easycall.data.Portrait
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
@@ -81,13 +80,6 @@ class ContactBookTest {
         assertEquals(Heading("Yêu thích", isFavorites = true), people[0])
         assertEquals(2, people.size)
         assertEquals(Photo("content://photo", version = 7), (people[1] as Person).portrait.photo)
-    }
-
-    @Test
-    fun `rows know their place in the group`() {
-        val places = book(contact("An", "1"), contact("Ba", "2"), contact("Bi", "3"), contact("Bo", "4"))
-            .items.filterIsInstance<Person>().map { it.place }
-        assertEquals(listOf(Place.Only, Place.First, Place.Middle, Place.Last), places)
     }
 
     @Test

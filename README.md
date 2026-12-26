@@ -1,23 +1,23 @@
 # Easy Call
 
-Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm nút xanh là gọi ngay.
+Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm hình điện thoại màu xanh là gọi ngay. Giao diện tối giản: chỉ giữ những gì cần để nhận ra người và gọi.
 
 Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
 
-Phiên bản hiện tại: **2.6** (versionCode 17).
+Phiên bản hiện tại: **3.0** (versionCode 18).
 
 ## Tính năng
 
 **Màn hình chính**
-- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, cuộc gọi nhỡ màu đỏ, số lạ có nút Lưu.
-- Hay gọi: 8 người gọi nhiều nhất, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
-- Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh. Chạm vào phần cuộc gọi phía trên để về đầu.
+- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, cuộc gọi nhỡ màu đỏ, số bị app chặn có nút Lưu để lần sau gọi được.
+- Hay gọi: 8 người gọi nhiều nhất, chạm vào ảnh là gọi, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
+- Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh. Chạm vào phần cuộc gọi phía trên để về đầu. Số điện thoại chỉ hiện khi có nhiều người trùng tên.
 - Bàn phím số, chọn được SIM khi máy có hai SIM.
 
 **Danh bạ và lịch sử**
 - Tìm theo tên không cần gõ dấu, hoặc theo số.
 - Thêm, sửa, xoá liên lạc. Người mới được lưu vào tài khoản Google nếu máy có.
-- Xem toàn bộ cuộc gọi, xoá từng cuộc hoặc chọn nhiều cuộc.
+- Xem toàn bộ cuộc gọi kèm thời lượng, lưu số lạ, xoá từng cuộc hoặc chọn nhiều cuộc.
 
 **Người quen gọi là reo to**
 - Số có trong danh bạ luôn đổ chuông ở mức to nhất, kể cả khi máy đang im lặng, rung hoặc Không làm phiền.
@@ -41,7 +41,7 @@ Phiên bản hiện tại: **2.6** (versionCode 17).
 1. Mở file `easy-call.apk` trên điện thoại và cài. Bản mới cài đè lên bản cũ, không mất cài đặt.
 2. Mở app, bấm **Tiếp tục** và cho phép tất cả những gì máy hỏi.
 3. Khi máy hỏi, chọn Easy Call làm ứng dụng chặn cuộc gọi và cho phép chạy không giới hạn pin.
-4. Vào **Cài đặt → Khác → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
+4. Vào **Cài đặt → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
 5. Riêng Xiaomi: vào cài đặt máy, bật **Tự khởi chạy** cho Easy Call.
 
 Kiểm tra lại: để máy im lặng rồi gọi vào từ một số trong danh bạ, máy phải reo to. Khởi động lại máy, không mở app và gọi lần nữa, máy vẫn phải reo to.

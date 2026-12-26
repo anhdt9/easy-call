@@ -87,17 +87,11 @@ fun BlockingPage(visible: Boolean, settings: Settings, blocker: Blocker, actions
         Kinds(settings, rules)
         Starts(settings, rules, starts)
         InTheList(settings)
-        GroupHeading("Thêm")
-        Card {
-            LinkRow(
-                null, "Danh sách chặn của máy", "Nếu số ẩn vẫn gọi được, chặn thêm ở đây",
-                hasLine = false, onClick = actions::openBlockedNumbers,
-            )
-        }
+        LinkRow("Danh sách chặn của máy", onClick = actions::openBlockedNumbers)
         BasicText(
             "Không bao giờ chặn người trong danh bạ và số bạn đã gọi trong $CALL_BACK_DAYS ngày qua. " +
                 "Sau khi gọi 113, 114, 115, máy ngừng chặn 2\u00A0ngày.",
-            Modifier.padding(horizontal = Sizes.Margin + 8.dp, vertical = 14.dp),
+            Modifier.padding(horizontal = Sizes.Edge, vertical = 14.dp),
             style = Texts.Detail,
         )
     }
@@ -107,46 +101,30 @@ private fun Kinds(settings: Settings, rules: Set<BlockRule>) {
     val secondCallRings by settings.secondCallRings.collectAsState()
 
     @Composable
-    fun RuleRow(rule: BlockRule, title: String, detail: String, hasLine: Boolean = true) =
-        SwitchRow(null, title, rule in rules, detail, hasLine) { settings.setBlockRule(rule, it) }
+    fun RuleRow(rule: BlockRule, title: String) = SwitchRow(title, rule in rules) { settings.setBlockRule(rule, it) }
 
-    GroupHeading("Loại số", belowTitle = true)
-    Card {
-        RuleRow(BlockRule.Strangers, "Số lạ", "Không có trong danh bạ", hasLine = false)
-        if (BlockRule.Strangers in rules) {
-            SubSwitchRow(
-                "Gọi 2 lần thì đổ chuông", secondCallRings, "Gọi lại trong vòng ${StrangerCalls.MINUTES} phút",
-                onChange = settings::setSecondCallRings,
-            )
-        }
-        RuleRow(BlockRule.Foreign, "Số nước ngoài", "Mã quốc gia khác +84")
-        RuleRow(BlockRule.Hidden, "Số ẩn, không xác định", "Unknown, Private")
+    RuleRow(BlockRule.Strangers, "Số lạ")
+    if (BlockRule.Strangers in rules) {
+        SubSwitchRow("Gọi lại trong ${StrangerCalls.MINUTES}\u00A0phút thì đổ chuông", secondCallRings, onChange = settings::setSecondCallRings)
     }
+    RuleRow(BlockRule.Foreign, "Số nước ngoài")
+    RuleRow(BlockRule.Hidden, "Số ẩn")
 }
 
 @Composable
 private fun Starts(settings: Settings, rules: Set<BlockRule>, starts: List<String>) {
-    GroupHeading("Đầu số")
-    Card {
-        val on = BlockRule.Starts in rules
-        SwitchRow(null, "Số bắt đầu bằng", on, hasLine = false) { settings.setBlockRule(BlockRule.Starts, it) }
-        if (on) StartsEditor(starts, settings::setBlockedStarts)
-    }
+    val on = BlockRule.Starts in rules
+    SwitchRow("Số bắt đầu bằng", on) { settings.setBlockRule(BlockRule.Starts, it) }
+    if (on) StartsEditor(starts, settings::setBlockedStarts)
 }
 
 @Composable
 private fun InTheList(settings: Settings) {
     val showBlocked by settings.showBlocked.collectAsState()
     val showBlockedStarts by settings.showBlockedStarts.collectAsState()
-    GroupHeading("Trong lịch sử cuộc gọi")
-    Card {
-        SwitchRow(
-            null, "Hiện cuộc gọi bị chặn", showBlocked, "Bấm “Lưu” ở số\u00A0đó để gỡ\u00A0chặn",
-            hasLine = false, onChange = settings::setShowBlocked,
-        )
-        if (showBlocked) {
-            SubSwitchRow("Bao gồm các đầu số bị chặn", showBlockedStarts, onChange = settings::setShowBlockedStarts)
-        }
+    SwitchRow("Hiện cuộc gọi bị chặn", showBlocked, "Bấm “Lưu” ở số\u00A0đó để gỡ\u00A0chặn", settings::setShowBlocked)
+    if (showBlocked) {
+        SubSwitchRow("Bao gồm các đầu số bị chặn", showBlockedStarts, onChange = settings::setShowBlockedStarts)
     }
 }
 
@@ -161,10 +139,8 @@ private fun NotBlockingYet(blocker: Blocker, onAllow: () -> Unit) {
     }
     Column(
         Modifier
-            .padding(start = Sizes.Margin, end = Sizes.Margin, bottom = 14.dp)
             .fillMaxWidth()
-            .background(Colors.Card, RoundedCornerShape(Sizes.CardCorner))
-            .padding(18.dp),
+            .padding(start = Sizes.Edge, end = Sizes.Edge, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BasicText(title, style = Texts.Name.copy(color = Colors.Alert))
@@ -197,7 +173,7 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
         focus.clearFocus()
     }
     Column(
-        Modifier.bringIntoViewRequester(whole).padding(start = SETTING_START, end = SETTING_START, bottom = 16.dp),
+        Modifier.bringIntoViewRequester(whole).padding(start = Sizes.Edge, end = Sizes.Edge, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (starts.isNotEmpty()) {
@@ -210,7 +186,6 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
         }
         Field(
             input, "Các số đầu cần chặn", "Thêm đầu số, ví dụ 024",
-            color = Colors.Inset,
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
             filter = DigitsOnly,
             onKeyboardAction = { add() },

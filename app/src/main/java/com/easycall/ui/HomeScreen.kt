@@ -242,11 +242,11 @@ private class Glide(
 @Composable
 private fun RecentCallsHeader(modifier: Modifier, onHistory: () -> Unit, onSettings: () -> Unit) {
     Row(
-        modifier.fillMaxWidth().padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin - 4.dp, top = 2.dp),
+        modifier.fillMaxWidth().padding(start = Sizes.Edge, end = HeaderEnd, top = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PageTitle("Cuộc gọi gần đây", Modifier.weight(1f))
-        RoundButton("Tất cả cuộc gọi", LocalGlyphs.current.clock, onClick = onHistory)
-        RoundButton("Cài đặt", LocalGlyphs.current.settings, onClick = onSettings)
+        PageTitle("Gần đây", Modifier.weight(1f))
+        HeaderButton("Tất cả cuộc gọi", LocalGlyphs.current.clock, onClick = onHistory)
+        HeaderButton("Cài đặt", LocalGlyphs.current.settings, onClick = onSettings)
     }
 }

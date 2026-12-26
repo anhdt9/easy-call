@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
@@ -70,7 +71,6 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -89,28 +89,15 @@ fun KeypadButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) = An
     exit = fadeOut() + slideOutVertically { it * 3 / 2 },
 ) {
     val keys = LocalGlyphs.current.keys
-    val density = LocalDensity.current
-    val shape = RoundedCornerShape(29.dp)
-    Row(
+    Spacer(
         Modifier
+            .size(64.dp)
             .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = "Bàn phím số" }
-            .shadow(10.dp, shape)
-            .background(Colors.Pill, shape)
-            .height(58.dp)
-            .padding(start = 21.dp, end = 25.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Spacer(Modifier.size(26.dp).drawBehind { drawIcon(keys, Colors.OnPill) })
-        // Does not grow as much as other texts, because it covers what is below.
-        val size = with(density) { Texts.Name.fontSize.toDp().coerceIn(17.dp, 23.dp).toSp() }
-        BasicText(
-            "Bàn phím",
-            Modifier.clearAndSetSemantics {},
-            style = Texts.Name.copy(color = Colors.OnPill, fontSize = size, fontWeight = FontWeight.ExtraBold),
-        )
-    }
+            .semantics { contentDescription = "Bàn phím số" }
+            .shadow(6.dp, CircleShape)
+            .background(Colors.Pill, CircleShape)
+            .drawBehind { drawIcon(keys, Colors.OnPill) }
+    )
 }
 
 /**
@@ -218,21 +205,18 @@ private fun HideKey(modifier: Modifier, onClick: () -> Unit) {
 private fun TypedNumber(typed: String, onAdd: () -> Unit, onDelete: () -> Unit, onClear: () -> Unit) {
     val glyphs = LocalGlyphs.current
     Box(Modifier.fillMaxWidth().height(62.dp).padding(horizontal = 2.dp), Alignment.Center) {
-        if (typed.isEmpty()) {
-            BasicText("Nhập số cần gọi", style = Texts.Body.copy(color = Colors.Dim, fontSize = 19.dp.asText()))
-        } else {
-            val largest = 34.dp.asText()
-            BasicText(
-                displayTyped(typed),
-                Modifier.padding(horizontal = 58.dp),
-                style = Texts.Number.copy(fontSize = largest, lineHeight = 1.25.em),
-                maxLines = 1,
-                overflow = TextOverflow.StartEllipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 18.dp.asText(), maxFontSize = largest),
-            )
-            SideKey("Thêm vào danh bạ", glyphs.addPerson, Modifier.align(Alignment.CenterStart), onPress = onAdd)
-            SideKey("Xoá số cuối", glyphs.delete, Modifier.align(Alignment.CenterEnd), Hold("Xoá hết", onClear), onDelete)
-        }
+        if (typed.isEmpty()) return@Box
+        val largest = 36.dp.asText()
+        BasicText(
+            displayTyped(typed),
+            Modifier.padding(horizontal = 58.dp),
+            style = Texts.Number.copy(fontSize = largest, lineHeight = 1.25.em),
+            maxLines = 1,
+            overflow = TextOverflow.StartEllipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 18.dp.asText(), maxFontSize = largest),
+        )
+        SideKey("Thêm vào danh bạ", glyphs.addPerson, Modifier.align(Alignment.CenterStart), onPress = onAdd)
+        SideKey("Xoá số cuối", glyphs.delete, Modifier.align(Alignment.CenterEnd), Hold("Xoá hết", onClear), onDelete)
     }
 }
 
@@ -241,7 +225,7 @@ private fun SideKey(label: String, icon: ImageBitmap, modifier: Modifier, hold: 
     Spacer(modifier.size(54.dp).key(label, hold, onPress) { held ->
         val side = 50.dp.toPx()
         val corner = Offset((size.width - side) / 2, (size.height - side) / 2)
-        drawRoundRect(if (held) Colors.InsetHeld else Colors.Inset, corner, Size(side, side), CornerRadius(side * CORNER))
+        if (held) drawRoundRect(Colors.InsetHeld, corner, Size(side, side), CornerRadius(side * CORNER))
         drawIcon(icon, Colors.Text)
     })
 
@@ -252,40 +236,32 @@ private val HighestKey = 76.dp
 /** As high as there is room for. In a window that is not even high enough for the lowest ones they scroll. */
 @Composable
 private fun Keys(modifier: Modifier, press: (Char) -> Unit, hold: () -> Unit) = BoxWithConstraints(modifier.fillMaxWidth()) {
-    val rows = keys.chunked(3)
+    val rows = KEYS.chunked(3)
     val height = ((maxHeight + KeyGap) / rows.size - KeyGap).coerceIn(LowestKey, HighestKey)
     Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(KeyGap)) {
         for (row in rows) Row(horizontalArrangement = Arrangement.spacedBy(KeyGap)) {
-            for ((digit, letters) in row) {
+            for (digit in row) {
                 val plus = if (digit == '0') Hold("Dấu cộng", hold) else null
-                Key(digit, letters, height, Modifier.weight(1f), plus) { press(digit) }
+                Key(digit, height, Modifier.weight(1f), plus) { press(digit) }
             }
         }
     }
 }
 
-/** The texts keep their size when the phone's text is made larger: they are big, and have to fit the key. */
+/** The digit keeps its size when the phone's text is made larger: it is big, and has to fit the key. */
 @Composable
-private fun Key(digit: Char, letters: String?, height: Dp, modifier: Modifier, hold: Hold?, onPress: () -> Unit) {
-    // Low keys have no room for the letters. The plus goes with them, but holding the 0 still writes it.
-    val hasLetters = height >= 58.dp
-    val large = (height * 0.46f).coerceAtMost(34.dp).asText()
+private fun Key(digit: Char, height: Dp, modifier: Modifier, hold: Hold?, onPress: () -> Unit) {
+    val large = (height * 0.5f).coerceAtMost(37.dp).asText()
     val corner = (height * 0.33f).coerceAtMost(25.dp)
-    Column(
+    Box(
         modifier.height(height).key(digit.toString(), hold, onPress) { held ->
-            drawRoundRect(if (held) Colors.InsetHeld else Colors.Inset, cornerRadius = CornerRadius(corner.toPx()))
+            if (held) drawRoundRect(Colors.InsetHeld, cornerRadius = CornerRadius(corner.toPx()))
         },
-        Arrangement.Center,
-        Alignment.CenterHorizontally,
+        Alignment.Center,
     ) {
         BasicText(digit.toString(), style = Texts.Number.copy(fontSize = large, lineHeight = 1.1.em))
-        if (letters != null && hasLetters) BasicText(
-            letters,
-            style = Texts.Number.copy(
-                color = Colors.Dim, fontSize = 12.dp.asText(), lineHeight = 1.25.em,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = 0.13.em,
-            ),
-        )
+        // Says that holding the 0 writes a plus.
+        if (hold != null) BasicText("+", Modifier.padding(start = 54.dp), style = Texts.Number.copy(color = Colors.Hint, fontSize = 20.dp.asText()))
     }
 }
 
@@ -358,7 +334,7 @@ private fun CallButtons(sims: List<Sim>?, enabled: Boolean, onCall: (Sim?) -> Un
         if (sims.isNullOrEmpty()) {
             CallWith(null, enabled, Modifier.weight(1f)) { onCall(null) }
         } else {
-            for (sim in sims) CallWith(sim, enabled, Modifier.weight(1f)) { onCall(sim) }
+            for (sim in sims) CallWith(sim.takeIf { sims.size > 1 }, enabled, Modifier.weight(1f)) { onCall(sim) }
         }
     }
 }
@@ -366,7 +342,7 @@ private fun CallButtons(sims: List<Sim>?, enabled: Boolean, onCall: (Sim?) -> Un
 @Composable
 private fun CallWith(sim: Sim?, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val view = LocalView.current
-    val call = LocalGlyphs.current.largeCall
+    val call = LocalGlyphs.current.call
     Row(
         modifier
             .heightIn(min = 60.dp)
@@ -376,7 +352,7 @@ private fun CallWith(sim: Sim?, enabled: Boolean, modifier: Modifier, onClick: (
                 onClick()
             }
             .semantics { contentDescription = if (sim != null) "Gọi bằng" else "Gọi" } // The card and the name say with which SIM.
-            .blend(Colors.Call, corner = 24.dp)
+            .background(Colors.CallButton, RoundedCornerShape(24.dp))
             .padding(horizontal = 14.dp, vertical = 8.dp),
         Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
@@ -384,7 +360,7 @@ private fun CallWith(sim: Sim?, enabled: Boolean, modifier: Modifier, onClick: (
         val largest = minOf(20.dp.asText(), Texts.Button.fontSize, compareBy(TextUnit::value))
         val style = Texts.Button.copy(fontSize = largest)
         if (sim != null) {
-            SimCard(sim.slot, 26.dp, Texts.Badge.copy(color = Colors.CallSign, fontSize = 17.dp.asText())) { drawPath(it, Color.White) }
+            SimCard(sim.slot, 26.dp, Texts.Badge.copy(color = Colors.CallButton, fontSize = 17.dp.asText())) { drawPath(it, Color.White) }
         } else {
             Spacer(Modifier.size(32.dp).drawBehind { drawIcon(call, Color.White) })
         }
@@ -403,10 +379,4 @@ private fun CallWith(sim: Sim?, enabled: Boolean, modifier: Modifier, onClick: (
 @Composable
 private fun Dp.asText() = with(LocalDensity.current) { toSp() }
 
-/** Null: no second line at all. Empty: an empty one, which keeps the digit in line with its neighbours. */
-private val keys: List<Pair<Char, String?>> = listOf(
-    '1' to "", '2' to "ABC", '3' to "DEF",
-    '4' to "GHI", '5' to "JKL", '6' to "MNO",
-    '7' to "PQRS", '8' to "TUV", '9' to "WXYZ",
-    '*' to null, '0' to "+", '#' to null,
-)
+private const val KEYS = "123456789*0#"

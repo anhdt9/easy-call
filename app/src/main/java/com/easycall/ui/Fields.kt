@@ -53,7 +53,6 @@ fun Field(
     label: String,
     hint: String,
     modifier: Modifier = Modifier,
-    color: Color = Colors.Card,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
     filter: InputTransformation? = null,
     icon: ImageBitmap? = null,
@@ -72,7 +71,7 @@ fun Field(
         Row(
             Modifier
                 .heightIn(min = 54.dp)
-                .background(color, RoundedCornerShape(18.dp))
+                .background(Colors.Inset, RoundedCornerShape(18.dp))
                 .padding(start = 16.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -86,7 +85,7 @@ fun Field(
     },
 )
 
-/** An icon without anything behind it, for within a card or a field. */
+/** A quiet icon, for within a row or a field. */
 @Composable
 fun IconButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
     Modifier
@@ -102,7 +101,7 @@ fun SmallButton(text: String, isMain: Boolean = true, onClick: () -> Unit) = Box
     Modifier
         .heightIn(min = 46.dp)
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-        .then(if (isMain) Modifier.blend(Colors.Accent, corner = 15.dp) else Modifier.background(Colors.Card, RoundedCornerShape(15.dp)))
+        .background(if (isMain) Colors.Accent else Colors.Inset, RoundedCornerShape(15.dp))
         .padding(horizontal = 18.dp),
     Alignment.Center,
 ) { BasicText(text, style = Texts.Button.copy(color = if (isMain) Color.White else Colors.Text, fontSize = Texts.Setting.fontSize)) }
@@ -141,14 +140,14 @@ fun QuestionSheet(question: Question?, onClose: () -> Unit) {
                     .systemBarsPadding()
                     .padding(Sizes.Margin)
                     .fillMaxWidth()
-                    .background(Colors.Sheet, RoundedCornerShape(Sizes.CardCorner))
+                    .background(Colors.Sheet, RoundedCornerShape(Sizes.Corner))
                     .pointerInput(Unit) { detectTapGestures {} } // Beside the buttons is not an answer.
                     .padding(20.dp),
                 Arrangement.spacedBy(12.dp),
             ) {
                 BasicText(shown.title, style = Texts.Section)
                 if (shown.detail != null) BasicText(shown.detail, style = Texts.Body.copy(color = Colors.Dim))
-                WideButton(shown.yes, if (shown.isAlert) Colors.NewestMissed else Colors.Accent) { onClose(); shown.onYes() }
+                WideButton(shown.yes, if (shown.isAlert) Colors.Remove else Colors.Accent) { onClose(); shown.onYes() }
                 PlainButton(shown.no) { onClose(); shown.onNo() }
             }
         }
@@ -157,11 +156,11 @@ fun QuestionSheet(question: Question?, onClose: () -> Unit) {
 
 /** Full width as well, but quiet. */
 @Composable
-fun PlainButton(text: String, icon: ImageBitmap? = null, surface: Color = Colors.Inset, ink: Color = Colors.Text, onClick: () -> Unit) = Row(
+fun PlainButton(text: String, icon: ImageBitmap? = null, ink: Color = Colors.Text, onClick: () -> Unit) = Row(
     Modifier
         .fillMaxWidth()
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
-        .background(surface, RoundedCornerShape(22.dp))
+        .background(Colors.Inset, RoundedCornerShape(22.dp))
         .padding(horizontal = 16.dp, vertical = 16.dp),
     Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
     Alignment.CenterVertically,

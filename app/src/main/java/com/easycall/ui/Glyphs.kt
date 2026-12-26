@@ -2,10 +2,7 @@ package com.easycall.ui
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -24,7 +21,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.IntSize
-import com.easycall.data.CallKind
 
 /**
  * Every icon, drawn once at its final size and then shared by all rows. Scrolling only ever puts ready-made
@@ -35,27 +31,9 @@ class Glyphs(density: Density) {
     /** Pixels per dp: the size they have been drawn in. */
     val scale = density.density
 
-    private val kinds: Map<CallKind, ImageBitmap> = density.run {
-        mapOf(
-            CallKind.Incoming to line("M18,6L6.5,17.5M15.5,18H6V8.5", 17.dp, 3.2f),
-            CallKind.Outgoing to line("M6,18L17.5,6.5M8.5,6H18V15.5", 17.dp, 3.2f),
-            CallKind.Missed to line("M3.5,14V7H10.5M4,7.5L12,15.5L20.5,7", 18.dp, 3f),
-            CallKind.Rejected to solid(HANG_UP, 20.dp),
-            CallKind.Blocked to line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6.2,6.2L17.8,17.8", 18.dp, 3f),
-            CallKind.Voicemail to solid(VOICEMAIL, 20.dp),
-            CallKind.AnsweredElsewhere to solid(DEVICES, 18.dp),
-            CallKind.Unknown to solid(HANDSET, 16.dp),
-        )
-    }
-
-    /** The green button at the end of a row, all of it. */
-    val callButton = density.picture(Sizes.CallButton) {
-        drawRoundRect(Colors.Call.brush(size), cornerRadius = CornerRadius(size.width * CORNER))
-        icon(HANDSET, 26.dp)
-    }
-    val largeCall = density.solid(HANDSET, 32.dp)
-    val smallCall = density.solid(HANDSET, 17.dp)
-    val settings = density.solid(GEAR, 25.dp)
+    /** For the rows, and for the button below the number keys. */
+    val call = density.solid(HANDSET, 29.dp)
+    val settings = density.solid(GEAR, 26.dp)
     val back = density.line("M15,5L8,12L15,19", 27.dp, 2.8f)
     val next = density.line("M9.5,6L15.500,12L9.5,18", 22.dp, 2.6f)
     val remove = density.line("M7,7L17,17M17,7L7,17", 22.dp, 3f)
@@ -71,6 +49,7 @@ class Glyphs(density: Density) {
     val check = density.line("M5,12.500L10,17.500L19.500,7", 26.dp, 3f)
     val chosen = density.line("M5,12.500L10,17.500L19.500,7", 19.dp, 3.6f)
     val add = density.line("M12,5V19M5,12H19", 24.dp, 2.8f)
+    val clock = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM12,7.5V12.3L15.2,14.2", 27.dp, 2.4f)
     val star = density.solid(STAR, 18.dp)
     val keys = density.picture(29.dp) {
         val gap = 7.7.dp.toPx()
@@ -79,31 +58,6 @@ class Glyphs(density: Density) {
             drawCircle(Color.White, 2.5.dp.toPx(), center + Offset((column - 1) * gap, (dot / 3 - 1.5f) * gap))
         }
     }
-
-    // On the pages with the settings and the permissions.
-    val call = density.solid(HANDSET, 25.dp)
-    val clock = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM12,7.5V12.3L15.2,14.2", 23.dp)
-    val rows = density.line("M4,6.5H20M4,12H20M4,17.500H13", 23.dp)
-    val ban = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6.2,6.2L17.8,17.8", 23.dp)
-    val sun = density.line(
-        "M12,8a4,4 0 1,1 0,8a4,4 0 1,1 0,-8zM12,2.500V4.200M12,19.800V21.500M2.500,12H4.200M19.800,12H21.500" +
-            "M5.300,5.300L6.500,6.500M17.500,17.500L18.700,18.700M5.300,18.700L6.500,17.500M17.500,6.500L18.700,5.300", 24.dp,
-    )
-    val moon = density.line("M20,14.200A8.500,8.500 0 1,1 9.800,4a7,7 0 0,0 10.200,10.200z", 24.dp)
-    val phone = density.line("M8.500,2.800H15.500A2,2 0 0,1 17.500,4.800V19.200A2,2 0 0,1 15.500,21.200H8.500A2,2 0 0,1 6.500,19.200V4.800A2,2 0 0,1 8.500,2.800zM10.800,18H13.200", 24.dp)
-    val bell = density.line(
-        "M12,3.500a6,6 0 0,1 6,6c0,4 1.200,5.500 2,6.500H4c0.800,-1 2,-2.500 2,-6.500a6,6 0 0,1 6,-6zM10,19.500a2.200,2.200 0 0,0 4,0", 23.dp,
-    )
-    val picture = density.line(
-        "M7,3.500H17A3.500,3.500 0 0,1 20.500,7V17A3.500,3.500 0 0,1 17,20.500H7A3.500,3.500 0 0,1 3.500,17V7A3.500,3.500 0 0,1 7,3.500z" +
-            "M12,12a2.600,2.600 0 1,0 0,-5.200a2.600,2.600 0 1,0 0,5.200zM6.800,20c0.300,-3 2.300,-4.700 5.200,-4.700s4.900,1.700 5.200,4.700", 23.dp, 2.1f,
-    )
-    val people = density.line(
-        "M9,11.500a3.700,3.700 0 1,0 0,-7.400a3.700,3.700 0 1,0 0,7.400zM2.500,19.800c0,-3.300 2.900,-5 6.500,-5s6.500,1.700 6.500,5" +
-            "M15.500,4.400a3.700,3.700 0 0,1 0,6.800M18,15.300c2.200,0.700 3.500,2.200 3.500,4.500", 23.dp,
-    )
-
-    fun of(kind: CallKind): ImageBitmap = kinds.getValue(kind)
 }
 
 val LocalGlyphs = staticCompositionLocalOf<Glyphs> { error("No glyphs") }
@@ -136,10 +90,6 @@ private fun Density.picture(side: Dp, draw: DrawScope.() -> Unit): ImageBitmap {
     return bitmap
 }
 
-/** The bright side is above on the left, where the light comes from. */
-fun Blend.brush(size: Size): Brush =
-    Brush.linearGradient(listOf(bright, deep), start = Offset(size.width * 0.1f, 0f), end = Offset(size.width * 0.9f, size.height))
-
 fun DrawScope.drawIcon(icon: ImageBitmap, color: Color, center: Offset = this.center) = drawImage(
     icon,
     Offset(center.x - icon.width / 2f, center.y - icon.height / 2f),
@@ -154,26 +104,6 @@ private const val HANDSET =
         "1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 " +
         "-9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 " +
         "0,1.25 0.2,2.45 0.57,3.57 0.11,0.35 0.03,0.74 -0.25,1.02l-2.2,2.2z"
-
-private const val HANG_UP =
-    "M12,9c-1.6,0 -3.15,0.25 -4.6,0.72v3.1c0,0.39 -0.23,0.74 -0.56,0.9 -0.98,0.49 -1.87,1.12 " +
-        "-2.66,1.85 -0.18,0.18 -0.43,0.28 -0.7,0.28 -0.28,0 -0.53,-0.11 -0.71,-0.29L0.29,13.08" +
-        "c-0.18,-0.17 -0.29,-0.42 -0.29,-0.7 0,-0.28 0.11,-0.53 0.29,-0.71C3.34,8.78 7.46,7 12,7" +
-        "s8.66,1.78 11.71,4.67c0.18,0.18 0.29,0.43 0.29,0.71 0,0.28 -0.11,0.53 -0.29,0.71" +
-        "l-2.48,2.48c-0.18,0.18 -0.43,0.29 -0.71,0.29 -0.27,0 -0.52,-0.11 -0.7,-0.28 " +
-        "-0.79,-0.74 -1.69,-1.36 -2.67,-1.85 -0.33,-0.16 -0.56,-0.5 -0.56,-0.9v-3.1" +
-        "C15.15,9.25 13.6,9 12,9z"
-
-private const val VOICEMAIL =
-    "M18.5,6C15.46,6 13,8.46 13,11.5c0,1.33 0.47,2.55 1.26,3.5H9.74c0.79,-0.95 1.26,-2.17 " +
-        "1.26,-3.5C11,8.46 8.54,6 5.5,6S0,8.46 0,11.5 2.46,17 5.5,17h13c3.04,0 5.5,-2.46 " +
-        "5.5,-5.5S21.54,6 18.5,6zM5.5,15C3.57,15 2,13.43 2,11.5S3.57,8 5.5,8 9,9.57 9,11.5 " +
-        "7.43,15 5.5,15zM18.5,15c-1.93,0 -3.5,-1.57 -3.5,-3.5S16.57,8 18.5,8 22,9.57 " +
-        "22,11.5 20.43,15 18.5,15z"
-
-private const val DEVICES =
-    "M4,6h18V4H4c-1.1,0 -2,0.9 -2,2v11H0v3h14v-3H4V6zM23,8h-6c-0.55,0 -1,0.45 -1,1v10" +
-        "c0,0.55 0.45,1 1,1h6c0.55,0 1,-0.45 1,-1V9c0,-0.55 -0.45,-1 -1,-1zM22,17h-4v-7h4v7z"
 
 private const val GEAR =
     "M19.14,12.94c0.04,-0.3 0.06,-0.61 0.06,-0.94 0,-0.32 -0.02,-0.64 -0.07,-0.94l2.03,-1.58" +

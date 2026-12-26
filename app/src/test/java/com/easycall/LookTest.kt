@@ -25,26 +25,20 @@ class LookTest {
     fun `texts and icons stand out in both looks`() {
         for (look in listOf(Look.Dark, Look.Light)) with(look.colors) {
             val name = if (look.isDark) "dark" else "light"
-            for ((place, back) in listOf("card" to Card, "page" to Background, "sheet" to Sheet, "field" to Inset)) {
+            for ((place, back) in listOf("page" to Background, "sheet" to Sheet, "newest call and fields" to Inset)) {
                 check("$name: text on the $place", Text, back, 7f)
                 check("$name: detail on the $place", Dim, back, 4.5f)
+                check("$name: alert on the $place", Alert, back, 4.5f)
+                check("$name: sign for calling on the $place", Call, back, 3.5f)
             }
             check("$name: key held down", Text, InsetHeld, 7f)
-            check("$name: alert text", Alert, Card, 4.5f)
             check("$name: hint in a field", Hint, Inset, 3f)
-            for ((icon, color) in listOf("incoming" to Incoming, "outgoing" to Outgoing, "missed" to Alert, "rejected" to Rejected)) {
-                check("$name: $icon call", color, Card, 3f)
-            }
             check("$name: floating button", OnPill, Pill, 7f)
-            for ((button, color) in listOf("call" to Call.deep, "accent" to Accent.deep, "sim 1" to Sim1)) {
+            for ((button, color) in listOf("call" to CallButton, "accent" to Accent, "remove" to Remove)) {
                 check("$name: white letters on $button", Color.White, color, 4.5f)
             }
-            for ((button, color) in listOf("call" to Call.bright, "accent" to Accent.bright, "sim 2" to Sim2)) {
-                check("$name: white on $button", Color.White, color, 3f)
-            }
             check("$name: initials and icons on their quiet ground", OnQuiet, Quiet, 4.5f)
-            for ((card, blend) in listOf("newest" to Newest, "missed" to NewestMissed, "often" to Often)) check("$name: white letters on the card for $card", Color.White, blend.deep, 4.5f)
-            check("$name: sign for calling", CallSign, Color.White, 4f)
+            check("$name: number of a SIM", Background, Dim, 4.5f)
         }
     }
 

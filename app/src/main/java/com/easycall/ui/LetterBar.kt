@@ -110,8 +110,6 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
                 val huge = letters(measurer, index, 54.dp, Color.White)
                 val middle = size.width / 2
                 onDrawBehind {
-                    val track = Track.toPx()
-                    drawRoundRect(Colors.Card, Offset(middle - track / 2, 0f), Size(track, size.height), CornerRadius(track / 2))
                     val at = End.toPx() + (slide.position.coerceAtMost(index.sections.lastIndex.toFloat()) + 0.5f) * pitch
                     val field = Field.toPx()
                     for (i in index.sections.indices) {
@@ -121,12 +119,12 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
                         when {
                             i % step != 0 -> drawCircle(Colors.Hint, 1.7.dp.toPx(), center)
                             letter != null -> drawCentered(letter, center)
-                            else -> drawIcon(star, Colors.Star, center)
+                            else -> drawIcon(star, Colors.Text, center)
                         }
                     }
                     fun field(center: Offset, side: Float, letter: TextLayoutResult?) {
                         val corner = center - Offset(side / 2, side / 2)
-                        drawRoundRect(Colors.Accent.deep, corner, Size(side, side), CornerRadius(side * CORNER))
+                        drawRoundRect(Colors.Accent, corner, Size(side, side), CornerRadius(side * CORNER))
                         if (letter != null) drawCentered(letter, center) else drawIcon(star, Color.White, center)
                     }
                     field(Offset(middle, at), field, large[section])
@@ -140,7 +138,6 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
     )
 }
 
-private val Track = 36.dp
 private val Field = 44.dp
 
 /** From each end of the bar to the first and the last letter. */

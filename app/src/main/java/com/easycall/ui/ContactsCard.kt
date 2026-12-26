@@ -42,7 +42,8 @@ import com.easycall.value
 /**
  * Those called [often], then the favorites, then everybody else by letter. Only the rows on screen exist. The
  * list begins behind the calls, [behind] pixels above its first title. A title stays in sight at the top for as
- * long as something below it does. Once that is the title of the contacts, the [LetterBar] comes.
+ * long as something below it does. Once that is the title of the contacts, the [LetterBar] comes. A number only
+ * stands below a name that somebody else has, too.
  */
 @Composable
 fun ContactsCard(
@@ -58,6 +59,7 @@ fun ContactsCard(
 ) {
     val items = contacts.value.orEmpty()
     val index = remember(items) { LetterIndex(items) }
+    val namesakes = remember(items) { namesakesIn(items) }
     val titleAt = if (often.isEmpty()) 1 else 3
     var titleHeight by remember { mutableIntStateOf(0) }
     val isAmongContacts by remember(list, titleAt) { derivedStateOf { list.firstVisibleItemIndex >= titleAt } }
@@ -83,15 +85,15 @@ fun ContactsCard(
             stickyHeader(key = "title") {
                 val glyphs = LocalGlyphs.current
                 Title("Danh bạ", Modifier.onSizeChanged { titleHeight = it.height }) {
-                    RoundButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
-                    RoundButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
+                    HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
+                    HeaderButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
                 }
             }
             if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
             items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
                 when (item) {
-                    is ContactItem.Heading -> GroupHeading(item, belowTitle = item == items[0])
-                    is ContactItem.Person -> PersonRow(item, Modifier.groupRow(item.place, lineStart = Sizes.NameStart, room, wider)) {
+                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
+                    is ContactItem.Person -> PersonRow(item, Modifier.row(end = room), withNumber = item.title.lowercase() in namesakes) {
                         Box(Modifier.graphicsLayer { translationX = wider() }) { CallButton("Gọi ${item.title}") { onCall(item) } }
                     }
                 }
@@ -121,9 +123,9 @@ private fun Title(text: String, modifier: Modifier = Modifier, buttons: (@Compos
             .background(Colors.Background)
             .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,
             .semantics(mergeDescendants = true) { heading() } // and those from being read out.
-            .padding(start = Sizes.Margin + 8.dp, end = Sizes.Margin - 4.dp)
+            .padding(start = Sizes.Edge, end = HeaderEnd)
             // The buttons bring their own space.
-            .padding(top = if (buttons == null) 12.dp else 4.dp, bottom = if (buttons == null) 6.dp else 0.dp),
+            .padding(top = if (buttons == null) 18.dp else 6.dp, bottom = if (buttons == null) 8.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BasicText(text, Modifier.weight(1f), style = Texts.Section)
@@ -131,18 +133,18 @@ private fun Title(text: String, modifier: Modifier = Modifier, buttons: (@Compos
     }
 }
 
-@Composable
-fun GroupHeading(heading: ContactItem.Heading, belowTitle: Boolean) =
-    GroupHeading(heading.text, belowTitle, icon = if (heading.isFavorites) LocalGlyphs.current.star else null)
+/** The names that more than one of them has. */
+private fun namesakesIn(items: List<ContactItem>): Set<String> =
+    items.filterIsInstance<ContactItem.Person>().groupingBy { it.title.lowercase() }.eachCount().filterValues { it > 1 }.keys
 
 @Composable
-fun PersonRow(person: ContactItem.Person, modifier: Modifier, button: @Composable () -> Unit = {}) {
+fun PersonRow(person: ContactItem.Person, modifier: Modifier, withNumber: Boolean = true, buttons: @Composable () -> Unit = {}) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Avatar(person.portrait, Modifier.padding(start = Sizes.Inset, end = Sizes.NameStart - Sizes.Inset - Sizes.Avatar))
+        Avatar(person.portrait, Modifier.padding(start = Sizes.Edge - Sizes.Margin, end = Sizes.AvatarGap))
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             BasicText(person.title, style = Texts.Name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (person.subtitle != null) BasicText(person.subtitle, style = Texts.Detail)
+            if (withNumber && person.subtitle != null) BasicText(person.subtitle, style = Texts.Detail)
         }
-        button()
+        buttons()
     }
 }

@@ -77,14 +77,14 @@ fun PersonEditor(
     val shown = lastOf(editing)
     Page(
         editing != null, if (shown?.person == null) "Thêm người mới" else "Sửa liên lạc", onClose,
-        bottom = { Column(Modifier.padding(horizontal = Sizes.Margin, vertical = 10.dp)) { WideButton("Lưu", onClick = onSave) } },
+        bottom = { Column(Modifier.padding(horizontal = Sizes.Edge, vertical = 10.dp)) { WideButton("Lưu", onClick = onSave) } },
     ) {
         if (shown != null) key(shown) {
             Picture(shown, onPhoto)
             NameField(shown)
             NumberFields(shown, ownerOf)
-            if (shown.person != null) Column(Modifier.padding(start = Sizes.Margin, end = Sizes.Margin, top = 26.dp)) {
-                PlainButton("Xoá khỏi danh bạ", LocalGlyphs.current.trash, Colors.Card, Colors.Alert, onRemove)
+            if (shown.person != null) Column(Modifier.padding(start = Sizes.Edge, end = Sizes.Edge, top = 26.dp)) {
+                PlainButton("Xoá khỏi danh bạ", LocalGlyphs.current.trash, Colors.Alert, onRemove)
             }
         }
     }
@@ -104,10 +104,9 @@ private fun Picture(editing: Editing, onPhoto: () -> Unit) {
 @Composable
 private fun NameField(editing: Editing) {
     val focus = remember { FocusRequester() }
-    GroupHeading("Tên")
     Field(
-        editing.name, "Tên", "Ví dụ: Con gái Lan",
-        Modifier.padding(horizontal = Sizes.Margin).focusRequester(focus),
+        editing.name, "Tên", "Tên",
+        Modifier.padding(start = Sizes.Edge, end = Sizes.Edge, top = 18.dp, bottom = 8.dp).focusRequester(focus),
         keyboard = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Next),
     )
     // Whoever is changed may only need another number or picture.
@@ -117,12 +116,11 @@ private fun NameField(editing: Editing) {
 @Composable
 private fun NumberFields(editing: Editing, ownerOf: (String) -> Person?) {
     val glyphs = LocalGlyphs.current
-    GroupHeading("Số điện thoại")
-    Column(Modifier.padding(horizontal = Sizes.Margin), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.padding(horizontal = Sizes.Edge), Arrangement.spacedBy(8.dp)) {
         for (number in editing.numbers) key(number) {
             val typed = number.text.text.toString()
             Field(
-                number.text, "Số điện thoại", "Ví dụ: 0912 345 678",
+                number.text, "Số điện thoại", "Số điện thoại",
                 keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
                 filter = NumbersOnly,
             ) {
@@ -133,7 +131,7 @@ private fun NumberFields(editing: Editing, ownerOf: (String) -> Person?) {
         }
         if (editing.lacksNumber && editing.typedNumbers.none { it.text.any(Char::isDigit) }) Remark("Cần có số điện thoại", isAlert = true)
         if (editing.numbers.none { it.text.text.isBlank() }) {
-            PlainButton("Thêm số khác", glyphs.add, Colors.Card) { editing.numbers += Editing.Number(null, "") }
+            PlainButton("Thêm số khác", glyphs.add) { editing.numbers += Editing.Number(null, "") }
         }
     }
 }

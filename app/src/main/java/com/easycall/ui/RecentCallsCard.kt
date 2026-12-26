@@ -4,18 +4,17 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -25,8 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.Path
@@ -52,13 +49,12 @@ import androidx.compose.ui.unit.sp
 import com.easycall.Part
 import com.easycall.data.CallDay
 import com.easycall.data.CallKind
-import com.easycall.data.Place
 import com.easycall.data.RecentCall
 import com.easycall.data.Saving
-import com.easycall.data.placeOf
+import com.easycall.data.TODAY
 
 /**
- * The newest calls, one rounded group per day. The very last one looks like the others, but on a card in color.
+ * The newest calls, by day. The very last one looks like the others, but has a ground of its own.
  * [shown] of them are in sight, the rest has to be scrolled to. The list is short, so all of it is laid out at
  * once; that also tells [split] where each call ends.
  */
@@ -83,7 +79,7 @@ fun RecentCallsCard(
         val ends = placed.runningFold(0) { end, part -> end + part.height }.drop(1)
         val height = ends.lastOrNull() ?: 0
         val visible = split.fit(ends.filterIndexed { i, _ -> parts[i].layoutId == CallRowId }, height, shown)
-        // The card goes on behind the contacts, so the last call needs that much space below it to come into sight.
+        // The calls go on behind the contacts, so the last call needs that much space below it to come into sight.
         layout(constraints.maxWidth, height + constraints.minHeight - visible) {
             // Only what is in sight. The rest would still be found, and called, by a screen reader.
             val from = scroll.value
@@ -109,123 +105,75 @@ fun CallsMissing(calls: Part<*>, onAllow: () -> Unit) = when (calls) {
 private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (RecentCall) -> Unit) {
     val newest = days.first().calls.first()
     for (day in days) key(day.label) {
-        val calls = day.calls - newest
-        GroupHeading(day.label, belowTitle = day == days.first())
-        if (day == days.first()) {
-            val blend = if (newest.kind == CallKind.Missed) Colors.NewestMissed else Colors.Newest
-            key(newest.id) { CallRow(newest, Place.Only, onCall = { onCall(newest) }, onSave = { onSave(newest) }, blend = blend) }
-            if (calls.isNotEmpty()) Spacer(Modifier.height(8.dp))
-        }
-        calls.forEachIndexed { index, call ->
-            key(call.id) { CallRow(call, placeOf(index, calls.size), onCall = { onCall(call) }, onSave = { onSave(call) }) }
+        // Nobody has to be told that the newest calls are from today.
+        if (day != days.first() || day.label != TODAY) GroupHeading(day.label, belowTitle = day == days.first())
+        for (call in day.calls) key(call.id) {
+            CallRow(call, call.plain, onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
         }
     }
 }
 
 private const val CallRowId = "call"
 
+/** A number stays on one line with what it counts. */
+private val numberBefore = Regex("(\\d) ")
+
 /** While calls are being removed: the whole row can be [chosen], to go together with others, or go alone by the touch of a bin. */
 class Removal(val chosen: Boolean, val onChoose: (Boolean) -> Unit, val onRemove: () -> Unit)
 
 /**
- * For [removal] it has a mark in the place of the picture, and a bin in that of the green button. With a [blend] it is
- * a card in that color, and everything on it white.
+ * Below the name is the time, and behind it [what] happened: the first of these texts for which there is room. For
+ * [removal] the row has a mark in the place of the picture, and a bin in that of the green sign.
  */
 @Composable
 fun CallRow(
     call: RecentCall,
-    place: Place,
+    vararg what: String,
     onCall: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
     saving: Saving? = call.saving,
     removal: Removal? = null,
-    blend: Blend? = null,
+    isNewest: Boolean = false,
 ) {
-    val ink = if (blend != null) Color.White else if (call.kind == CallKind.Missed) Colors.Alert else null
-    val name = if (ink != null) Texts.Name.copy(color = ink) else Texts.Name
-    val detail = if (ink != null) Texts.Detail.copy(color = ink) else Texts.Detail
+    val isMissed = call.kind == CallKind.Missed
+    val name = if (isMissed) Texts.Name.copy(color = Colors.Alert) else Texts.Name
+    val detail = if (isMissed) Texts.Detail.copy(color = Colors.Alert) else Texts.Detail
     Row(
         modifier
             .layoutId(CallRowId)
             .then(if (removal == null) Modifier else Modifier.toggles(removal.chosen, Role.Checkbox, removal.onChoose))
-            .then(if (blend == null) Modifier.groupRow(place, lineStart = Sizes.NameStart) else Modifier.cardIn(blend)),
+            .row()
+            .then(if (isNewest) Modifier.background(Colors.Inset, RoundedCornerShape(Sizes.Corner)) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val beforeName = Modifier.padding(start = Sizes.Inset, end = Sizes.NameStart - Sizes.Inset - Sizes.Avatar)
+        val beforeName = Modifier.padding(start = Sizes.Edge - Sizes.Margin, end = Sizes.AvatarGap)
         if (removal == null) Avatar(call.portrait, beforeName) else Mark(removal.chosen, beforeName)
-        val title = @Composable { modifier: Modifier ->
-            BasicText(
-                call.title, modifier,
-                style = name,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-        }
-        val what = @Composable { modifier: Modifier ->
-            Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-                KindIcon(call.kind, if (blend != null) Color.White else colorOf(call.kind))
-                DetailText(call, detail)
-            }
-        }
-        val sim = @Composable {
-            when {
-                call.simSlot == null -> {}
-                blend != null -> SimBadge(call.simSlot, Color.White, ink = blend.deep)
-                else -> SimBadge(call.simSlot, if (call.simSlot == 1) Colors.Sim1 else Colors.Sim2, ink = Color.White)
+        val texts = @Composable {
+            Column(Modifier.padding(vertical = 8.dp)) {
+                BasicText(call.title, style = name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FirstToFit(what.map { "${call.time} · $it".replace(numberBefore, "$1\u00A0") }, detail, Modifier.weight(1f, fill = false))
+                    if (call.simSlot != null) SimBadge(call.simSlot)
+                }
             }
         }
         if (saving == null) {
-            Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
-                Row {
-                    title(Modifier.weight(1f).alignByBaseline())
-                    BasicText(call.time, Modifier.padding(start = 8.dp).alignByBaseline(), style = detail)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    what(Modifier.weight(1f).padding(end = 7.dp))
-                    sim()
-                }
-            }
+            Box(Modifier.weight(1f)) { texts() }
         } else {
-            Beside(
-                Modifier.weight(1f),
-                texts = {
-                    Column(Modifier.padding(vertical = 8.dp)) {
-                        title(Modifier)
-                        what(Modifier)
-                    }
-                },
-                extra = {
-                    if (saving == Saving.Possible) {
-                        SaveButton(call.who, if (blend != null) Color.White else Colors.Inset, blend?.deep ?: Colors.Text, onSave)
-                    } else {
-                        // About as wide as the button it takes the place of, so that the number stays as it is.
-                        BasicText("Đã lưu", Modifier.padding(horizontal = 10.dp, vertical = 10.dp), style = if (blend != null) detail else Texts.Detail)
-                    }
-                },
-            )
-            Column(Modifier.padding(start = 8.dp), Arrangement.spacedBy(4.dp), Alignment.End) {
-                BasicText(call.time, style = detail)
-                sim()
+            Beside(Modifier.weight(1f), texts) {
+                // Both about as wide, so that the number stays as it is.
+                if (saving == Saving.Possible) SaveButton(call.who, if (isNewest) Colors.InsetHeld else Colors.Inset, onSave)
+                else BasicText("Đã lưu", Modifier.padding(horizontal = 10.dp, vertical = 10.dp), style = Texts.Detail)
             }
         }
         when {
             removal != null -> RemoveButton("Xoá cuộc gọi của ${call.who}, ${call.moment}", removal.onRemove)
-            call.number != null -> CallButton("Gọi ${call.who}", inWhite = blend != null, onCall)
+            call.number != null -> CallButton("Gọi ${call.who}", onCall)
             else -> NoCallButton()
         }
     }
 }
-
-/** As large as a row of a group, but a card of its own. Deep from where the words begin, so that these are easy to read. */
-private fun Modifier.cardIn(blend: Blend): Modifier = this
-    .fillMaxWidth()
-    .padding(horizontal = Sizes.Margin)
-    .heightIn(min = Sizes.RowHeight)
-    .drawWithCache {
-        val color = Brush.horizontalGradient(0f to blend.bright, 0.3f to blend.deep, 1f to blend.deep)
-        val corner = CornerRadius(Sizes.CardCorner.toPx())
-        onDrawBehind { drawRoundRect(color, cornerRadius = corner) }
-    }
 
 /** Whether a row is chosen: a ring, or a blue circle with a hook. As wide as a picture. */
 @Composable
@@ -234,7 +182,7 @@ private fun Mark(chosen: Boolean, modifier: Modifier) {
     Spacer(
         modifier.size(Sizes.Avatar).drawBehind {
             if (chosen) {
-                drawCircle(Colors.Accent.deep, 15.dp.toPx())
+                drawCircle(Colors.Accent, 15.dp.toPx())
                 drawIcon(hook, Color.White)
             } else {
                 drawCircle(Colors.Hint, 14.dp.toPx(), style = Stroke(2.dp.toPx()))
@@ -243,56 +191,37 @@ private fun Mark(chosen: Boolean, modifier: Modifier) {
     )
 }
 
-/** On one line if possible, and if need be in fewer words. */
+/** The first of the [texts] that stays on one line here, or else the last one. */
 @Composable
-private fun DetailText(call: RecentCall, style: TextStyle) = Layout({
-    BasicText(call.detail, style = style)
-    BasicText(call.brief, style = style)
-}) { (detail, brief), constraints ->
-    val fits = detail.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth
-    val text = (if (fits) detail else brief).measure(constraints.copy(minWidth = 0, minHeight = 0))
-    layout(text.width, text.height) { text.place(0, 0) }
-}
-
-private fun colorOf(kind: CallKind): Color = when (kind) {
-    CallKind.Incoming -> Colors.Incoming
-    CallKind.Outgoing -> Colors.Outgoing
-    CallKind.Missed, CallKind.Blocked -> Colors.Alert
-    CallKind.Rejected -> Colors.Rejected
-    CallKind.Voicemail, CallKind.AnsweredElsewhere, CallKind.Unknown -> Colors.Dim
-}
-
-/** In front of the words that say the same. */
-@Composable
-private fun KindIcon(kind: CallKind, color: Color) {
-    val icon = LocalGlyphs.current.of(kind)
-    Spacer(Modifier.padding(end = 5.dp).size(18.dp).drawBehind { drawIcon(icon, color) })
-}
+private fun FirstToFit(texts: List<String>, style: TextStyle, modifier: Modifier) =
+    Layout({ for (text in texts) BasicText(text, style = style) }, modifier) { parts, constraints ->
+        val fitting = parts.find { it.maxIntrinsicWidth(Constraints.Infinity) <= constraints.maxWidth } ?: parts.last()
+        val text = fitting.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        layout(text.width, text.height) { text.place(0, 0) }
+    }
 
 /**
- * Puts [extra] a little behind the [texts], at the same place in every row. Where it is tight the
- * texts shrink a bit, and when that is not enough, as with very large letters, it goes below them.
+ * Puts [extra] behind the [texts], at the end. Where it is tight for a number the texts shrink a bit, and when that is
+ * not enough, as with very large letters, it goes below them.
  */
 @Composable
 private fun Beside(modifier: Modifier, texts: @Composable () -> Unit, extra: @Composable () -> Unit) {
     val measurer = rememberTextMeasurer()
-    val longestNumber = remember(measurer) { measurer.measure("0000 0000 000", Texts.Name).size.width }
+    val longestNumber = remember(measurer, Texts) { measurer.measure("0000 0000 000", Texts.Name).size.width }
     Layout(listOf(texts, extra), modifier) { (textsPart, extraPart), constraints ->
         val behind = extraPart.single().measure(Constraints())
         val room = constraints.maxWidth - behind.width
-        val wanted = maxOf(textsPart.single().maxIntrinsicWidth(Constraints.Infinity), longestNumber)
-        val scale = minOf(1f, room.toFloat() / wanted)
+        val scale = minOf(1f, room.toFloat() / longestNumber)
         if (scale >= 0.8f) {
-            val front = textsPart.single().measure(Constraints(maxWidth = wanted))
+            val front = textsPart.single().measure(Constraints(maxWidth = maxOf(room, longestNumber)))
             val height = maxOf(front.height, behind.height)
-            val end = minOf(wanted, room)
             layout(constraints.maxWidth, height) {
                 front.placeWithLayer(0, (height - front.height) / 2) {
                     scaleX = scale
                     scaleY = scale
                     transformOrigin = TransformOrigin(0f, 0.5f)
                 }
-                behind.place(end + minOf((room - end) / 2, 12.dp.roundToPx()), (height - behind.height) / 2)
+                behind.place(room, (height - behind.height) / 2)
             }
         } else {
             val front = textsPart.single().measure(Constraints(maxWidth = constraints.maxWidth))
@@ -307,7 +236,7 @@ private fun Beside(modifier: Modifier, texts: @Composable () -> Unit, extra: @Co
 
 /** Its touch area reaches well beyond the visible button. */
 @Composable
-private fun SaveButton(number: String, color: Color, ink: Color, onClick: () -> Unit) {
+private fun SaveButton(number: String, color: Color, onClick: () -> Unit) {
     val view = LocalView.current
     BasicText(
         "Lưu",
@@ -320,7 +249,7 @@ private fun SaveButton(number: String, color: Color, ink: Color, onClick: () -> 
             .padding(horizontal = SaveMargin, vertical = 10.dp)
             .background(color, CircleShape)
             .padding(horizontal = 13.dp, vertical = 6.dp),
-        style = Texts.SmallButton.copy(color = ink),
+        style = Texts.SmallButton,
     )
 }
 
@@ -328,9 +257,10 @@ private val SaveMargin = 6.dp
 
 /** A little SIM card with its number, as in Samsung's call list. */
 @Composable
-private fun SimBadge(slot: Int, color: Color, ink: Color) {
-    val side = with(LocalDensity.current) { 18.sp.toDp() }
-    SimCard(slot, side, Texts.Badge.copy(color = ink)) { drawPath(it, color) }
+private fun SimBadge(slot: Int) {
+    val side = with(LocalDensity.current) { 17.sp.toDp() }
+    val ink = Texts.Badge.copy(color = Colors.Background)
+    Box(Modifier.padding(start = 7.dp)) { SimCard(slot, side, ink) { drawPath(it, Colors.Dim) } }
 }
 
 /** [draw] gets the outline of the card. */

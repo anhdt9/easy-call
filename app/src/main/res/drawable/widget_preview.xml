@@ -8,7 +8,7 @@
     <group>
         <clip-path android:pathData="M23,0h18a23,23 0 0,1 23,23v18a23,23 0 0,1 -23,23h-18a23,23 0 0,1 -23,-23v-18a23,23 0 0,1 23,-23z" />
         <path android:pathData="M0,0h64v64h-64z"
-            android:fillColor="#E4E9F6" />
+            android:fillColor="#E4E6EC" />
         <group
             android:scaleX="0.62"
             android:scaleY="0.62"

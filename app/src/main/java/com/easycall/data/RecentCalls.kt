@@ -65,6 +65,7 @@ data class RecentCall(
     /** The same with the day: `14:05 hôm nay`. */
     val moment: String,
     val kind: CallKind,
+    /** Null as well where there is only one SIM, and so nothing to tell. */
     val simSlot: Int?,
     val number: String?,
     /** SIM to call back with; null leaves the choice to the phone. */
@@ -74,7 +75,10 @@ data class RecentCall(
     val portrait: Portrait,
     /** Whether it has a number that is not in the contacts. */
     val isStranger: Boolean,
-)
+) {
+    /** What happened, without how long it took. */
+    val plain: String get() = brief.substringBefore(" · ")
+}
 
 data class CallDay(val label: String, val calls: List<RecentCall>)
 
@@ -199,7 +203,7 @@ fun groupByDay(
             time = clockTime(at.hour, at.minute),
             moment = clockTime(at.hour, at.minute) + " " + shortDay(at.toLocalDate(), today),
             kind = call.kind,
-            simSlot = sim?.slot,
+            simSlot = sim?.slot?.takeIf { sims.size > 1 },
             number = call.number,
             account = sim?.account,
             saving = when {

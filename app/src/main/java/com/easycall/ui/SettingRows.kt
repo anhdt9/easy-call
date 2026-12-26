@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,16 +35,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -57,9 +53,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 // What the pages with the settings are made of. Every row has its words on the left and one control on the right.
-
-/** From the edge of a card to the words or the picture in it. */
-val SETTING_START = 18.dp
 
 /** A page that can be scrolled, with [bottom] always in sight below. */
 @Composable
@@ -115,32 +108,11 @@ fun PageFrame(
     }
 }
 
-@Composable
-fun Card(content: @Composable ColumnScope.() -> Unit) = Column(
-    Modifier
-        .padding(horizontal = Sizes.Margin)
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(Sizes.CardCorner)) // For the row that is held down.
-        .background(Colors.Card),
-    content = content,
-)
-
-/** The picture in front of a setting. */
-@Composable
-fun IconTile(icon: ImageBitmap) = Spacer(
-    Modifier
-        .size(40.dp)
-        .background(Colors.Quiet, RoundedCornerShape(40.dp * CORNER))
-        .drawBehind { drawIcon(icon, Colors.OnQuiet) }
-)
-
 /** Leads to another page. All of it can be touched. */
 @Composable
 fun LinkRow(
-    icon: ImageBitmap?,
     title: String,
-    detail: String,
-    hasLine: Boolean = true,
+    detail: String? = null,
     isAlert: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -148,7 +120,7 @@ fun LinkRow(
     val pressed by touches.collectIsPressedAsState()
     val arrow = LocalGlyphs.current.next
     SettingRow(
-        icon, title, detail, hasLine, isAlert = isAlert,
+        title, detail, isAlert = isAlert,
         modifier = Modifier
             .clickable(touches, indication = null, role = Role.Button, onClick = onClick)
             .background(if (pressed) Colors.InsetHeld else Color.Transparent),
@@ -158,18 +130,12 @@ fun LinkRow(
 /** A number of calls, from 1 to [max], between two signs to change it. */
 @Composable
 fun CountRow(
-    icon: ImageBitmap,
     title: String,
     count: Int,
     max: Int,
-    detail: String? = null,
-    hasLine: Boolean = true,
     onChange: (Int) -> Unit,
-) = SettingRow(icon, title, detail, hasLine) {
-    Row(
-        Modifier.background(Colors.Inset, RoundedCornerShape(18.dp)),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+) = SettingRow(title) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         StepButton("$title: bớt một", plus = false, enabled = count > 1) { onChange(count - 1) }
         BasicText(
             count.toString(),
@@ -197,27 +163,16 @@ private fun StepButton(label: String, plus: Boolean, enabled: Boolean, onClick: 
 
 @Composable
 fun SwitchRow(
-    icon: ImageBitmap?,
     title: String,
     on: Boolean,
     detail: String? = null,
-    hasLine: Boolean = true,
     onChange: (Boolean) -> Unit,
-) = SettingRow(icon, title, detail, hasLine, modifier = Modifier.toggles(on, onChange = onChange)) { Switch(on) }
+) = SettingRow(title, detail, modifier = Modifier.toggles(on, onChange = onChange)) { Switch(on) }
 
 /** Belongs to the switch above it, and is there only while that one is on. */
 @Composable
-fun SubSwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) = SettingRow(
-    null, title, detail, hasLine = false,
-    modifier = Modifier
-        .toggles(on, onChange = onChange)
-        .drawBehind {
-            val x = SETTING_START.toPx() + 1.5.dp.toPx()
-            val end = 12.dp.toPx()
-            drawLine(Colors.Accent.bright, Offset(x, end), Offset(x, size.height - end), 3.dp.toPx(), StrokeCap.Round)
-        }
-        .padding(start = 16.dp),
-) { Switch(on) }
+fun SubSwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) =
+    SettingRow(title, detail, modifier = Modifier.toggles(on, onChange = onChange).padding(start = 20.dp)) { Switch(on) }
 
 @Composable
 fun Modifier.toggles(on: Boolean, role: Role = Role.Switch, onChange: (Boolean) -> Unit): Modifier {
@@ -235,38 +190,28 @@ private fun Switch(on: Boolean) {
         Modifier.size(54.dp, 32.dp).drawBehind {
             val radius = size.height / 2
             val part = place.value.coerceIn(0f, 1f)
-            drawRoundRect(lerp(Colors.SwitchOff, Colors.Accent.deep, part), cornerRadius = CornerRadius(radius))
+            drawRoundRect(lerp(Colors.SwitchOff, Colors.Accent, part), cornerRadius = CornerRadius(radius))
             val x = radius + (size.width - 2 * radius) * place.value
             drawCircle(Color.White, radius - 4.dp.toPx(), Offset(x.coerceIn(radius - 2.dp.toPx(), size.width - radius + 2.dp.toPx()), radius))
         }
     )
 }
 
-/** [icon] is left out where the letters are so large that they need its room. The line above begins where the words do. */
 @Composable
 private fun SettingRow(
-    icon: ImageBitmap?,
     title: String,
-    detail: String?,
-    hasLine: Boolean,
+    detail: String? = null,
     modifier: Modifier = Modifier,
     isAlert: Boolean = false,
     control: @Composable () -> Unit,
 ) {
-    val hasIcon = icon != null && LocalDensity.current.fontScale < 1.4f
     Row(
-        Modifier
-            .drawBehind { if (hasLine) drawTopLine(if (hasIcon) SETTING_START + 54.dp else SETTING_START, SETTING_START) }
-            .then(modifier)
+        modifier
             .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .padding(horizontal = SETTING_START, vertical = 11.dp),
+            .heightIn(min = 62.dp)
+            .padding(horizontal = Sizes.Edge, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (hasIcon) {
-            IconTile(icon)
-            Spacer(Modifier.size(14.dp))
-        }
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             BasicText(title, style = Texts.Setting)
             if (detail != null) {

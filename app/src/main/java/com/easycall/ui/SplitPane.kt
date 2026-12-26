@@ -8,18 +8,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.RoundRect
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Where the calls end and the contacts begin. There is no handle: the list of the contacts starts right
@@ -80,17 +73,7 @@ fun SplitPane(
  * Cuts the calls off where the contacts begin right now. What is inside keeps the height of the screen, so
  * that it is not measured again and again while the contacts move.
  */
-private fun Modifier.cutOff(state: SplitState) = clip(LowerCorners).layout { measurable, constraints ->
+private fun Modifier.cutOff(state: SplitState) = clipToBounds().layout { measurable, constraints ->
     val content = measurable.measure(constraints.copy(minHeight = constraints.maxHeight))
     layout(content.width, state.top.coerceAtMost(content.height)) { content.place(0, 0) }
-}
-
-/** The round lower corners of a group: what is cut off with them looks like the end of a card. */
-private object LowerCorners : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density) = with(density) {
-        val margin = Sizes.Margin.toPx()
-        val corner = Sizes.CardCorner.toPx()
-        // All four are round, which is quicker to draw than only two, but the upper ones lie above the card.
-        Outline.Rounded(RoundRect(margin, -corner, size.width - margin, size.height, CornerRadius(corner)))
-    }
 }

@@ -243,6 +243,13 @@ class RecentCallsTest {
     }
 
     @Test
+    fun `the short words leave out how long it took, and nothing else`() {
+        val kinds = listOf(CallKind.Incoming, CallKind.Missed, CallKind.Blocked, CallKind.AnsweredElsewhere)
+        val days = group(*kinds.mapIndexed { i, kind -> call("2026-12-24T09:0${9 - i}", number = "$i", kind = kind) }.toTypedArray())
+        assertEquals(listOf("Gọi đến", "Gọi nhỡ", "Đã chặn", "Nghe ở máy khác"), days.single().calls.map { it.plain })
+    }
+
+    @Test
     fun details() {
         assertEquals("Gọi đến · 5 giây", callDetail(CallKind.Incoming, 5))
         assertEquals("Gọi đi · Không nghe máy", callDetail(CallKind.Outgoing, 0))

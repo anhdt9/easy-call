@@ -2,8 +2,10 @@ package com.easycall.data
 
 import java.time.LocalDate
 
+const val TODAY = "Hôm nay"
+
 fun dayLabel(day: LocalDate, today: LocalDate): String = when (day) {
-    today -> "Hôm nay"
+    today -> TODAY
     today.minusDays(1) -> "Hôm qua"
     else -> buildString {
         append(weekdays[day.dayOfWeek.value - 1])
