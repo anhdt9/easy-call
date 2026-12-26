@@ -22,6 +22,9 @@ class EasyCallApp : Application() {
     /** Shared by all pages, so that a double tap counts once wherever it lands. */
     val caller by lazy { Caller(this) }
 
+    /** Like [data]. */
+    val loudRing by lazy { LoudRing(this) }
+
     /** Kept while the app is hidden, so that it comes back with everybody's picture ready. */
     val pictures by lazy { Pictures(this) }
 
@@ -60,7 +63,10 @@ class EasyCallApp : Application() {
                 }
             }, IntentFilter(Intent.ACTION_USER_UNLOCKED))
         }
-        if (user.isUserUnlocked) data // Checked again: the unlock may just have happened.
+        if (user.isUserUnlocked) { // Checked again: the unlock may just have happened.
+            loudRing // Turns the volume back if the app has ended while somebody called.
+            data
+        }
     }
 }
 
@@ -69,6 +75,8 @@ val Context.homeData: HomeData get() = (applicationContext as EasyCallApp).data
 val Context.settings: Settings get() = (applicationContext as EasyCallApp).settings
 
 val Context.phoneCaller: Caller get() = (applicationContext as EasyCallApp).caller
+
+val Context.loudRing: LoudRing get() = (applicationContext as EasyCallApp).loudRing
 
 val Context.pictures: Pictures get() = (applicationContext as EasyCallApp).pictures
 

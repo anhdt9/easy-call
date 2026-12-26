@@ -129,6 +129,16 @@ class Settings(context: Context) {
         prefs.edit().putBoolean(SECOND_CALL_RINGS, ring).apply()
     }
 
+    private val _ringsLoudly = MutableStateFlow(prefs.getBoolean(RINGS_LOUDLY, true))
+
+    /** Whether the phone rings as loud as it can for everybody in the contacts, even if it has been muted. */
+    val ringsLoudly: StateFlow<Boolean> = _ringsLoudly.asStateFlow()
+
+    fun setRingsLoudly(on: Boolean) {
+        _ringsLoudly.value = on
+        prefs.edit().putBoolean(RINGS_LOUDLY, on).apply()
+    }
+
     /**
      * True only the first time it is asked about [question]. Kept out of the preferences, because a
      * backup restores those: a new phone has to ask again.
@@ -149,6 +159,7 @@ class Settings(context: Context) {
         private const val SHOW_BLOCKED_STARTS = "show_blocked_starts"
         private const val BLOCKED_STARTS = "blocked_starts"
         private const val SECOND_CALL_RINGS = "second_call_rings"
+        private const val RINGS_LOUDLY = "rings_loudly"
 
         /** The size for somebody who has chosen [letters] on a phone whose own size is [phone]. Never less than there, if that is large. */
         fun fontScale(letters: Letters, phone: Float): Float =

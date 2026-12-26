@@ -13,6 +13,7 @@ import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Contacts
 import android.provider.ContactsContract.Data
 import android.provider.ContactsContract.RawContacts
+import android.util.Log
 import android.provider.ContactsContract.CommonDataKinds.Photo as PhotoData
 
 /** A row of what the phone keeps about somebody. [raw] is the entry it belongs to: the one in Google, say, or on the SIM. */
@@ -115,13 +116,43 @@ fun changePerson(resolver: ContentResolver, person: StoredPerson, name: String, 
     if (steps.isNotEmpty()) resolver.applyBatch(ContactsContract.AUTHORITY, steps)
 }
 
-/** Adds somebody. No account is named, so that they go where the phone puts new contacts. */
+/**
+ * Adds somebody to the contacts in Google, if there are any, so that they are still there on the next phone.
+ * Otherwise no account is named, and they go where the phone puts new contacts.
+ */
 fun addPerson(resolver: ContentResolver, name: String, numbers: List<String>, photo: ByteArray? = null) {
+    val google = mostUsed(readGoogleAccounts(resolver))
+    try {
+        addPerson(resolver, google, name, numbers, photo)
+    } catch (refused: RuntimeException) {
+        if (google == null) throw refused
+        Log.w("EasyCall", "Could not save to Google", refused) // The account may have just been removed.
+        addPerson(resolver, null, name, numbers, photo)
+    }
+}
+
+/** The account of every contact that is kept in Google. */
+private fun readGoogleAccounts(resolver: ContentResolver): List<String> {
+    val wanted = "${RawContacts.ACCOUNT_TYPE} = ? AND ${RawContacts.DELETED} = 0 AND ${RawContacts.DATA_SET} IS NULL"
+    return resolver.query(RawContacts.CONTENT_URI, arrayOf(RawContacts.ACCOUNT_NAME), wanted, arrayOf(GOOGLE), null)?.use { cursor ->
+        buildList { while (cursor.moveToNext()) cursor.getString(0)?.let(::add) }
+    }.orEmpty()
+}
+
+private const val GOOGLE = "com.google"
+
+/** The one that comes up most often, or null. */
+fun mostUsed(accounts: List<String>): String? = accounts.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+
+private fun addPerson(resolver: ContentResolver, google: String?, name: String, numbers: List<String>, photo: ByteArray?) {
     val written = numbers.filter { number -> number.any { it in '0'..'9' } }.map(::displayNumber)
     fun detail() = newInsert(Data.CONTENT_URI).withValueBackReference(Data.RAW_CONTACT_ID, 0)
     val steps = arrayListOf(
         // Android refuses a contact without any value of its own.
-        newInsert(RawContacts.CONTENT_URI).withValue(RawContacts.STARRED, 0).build(),
+        newInsert(RawContacts.CONTENT_URI).withValue(RawContacts.STARRED, 0)
+            .withValue(RawContacts.ACCOUNT_NAME, google)
+            .withValue(RawContacts.ACCOUNT_TYPE, google?.let { GOOGLE })
+            .build(),
         detail().type(StructuredName.CONTENT_ITEM_TYPE).name(name.trim().ifEmpty { written.first() }).build(),
     )
     written.mapTo(steps) { detail().number(it).build() }

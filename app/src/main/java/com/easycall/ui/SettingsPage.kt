@@ -47,7 +47,7 @@ fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions
         BlockingSummary(settings, blocker) { blockingOpen = true }
         LettersSetting(settings)
         ThemeSetting(settings)
-        OtherSettings(actions)
+        OtherSettings(settings, actions)
     }
     BlockingPage(visible && blockingOpen, settings, blocker, actions, onClose = { blockingOpen = false })
 }
@@ -157,13 +157,18 @@ fun RowScope.Choice(
 }
 
 @Composable
-private fun OtherSettings(actions: HomeActions) {
+private fun OtherSettings(settings: Settings, actions: HomeActions) {
     val glyphs = LocalGlyphs.current
+    val ringsLoudly by settings.ringsLoudly.collectAsState()
     GroupHeading("Khác")
     Card {
+        SwitchRow(
+            glyphs.bell, "Người quen gọi là reo to", ringsLoudly, "Số trong danh bạ, kể cả khi máy tắt chuông",
+            hasLine = false, onChange = settings::setRingsLoudly,
+        )
         LinkRow(
             glyphs.picture, "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
-            hasLine = false, onClick = actions::addWidget,
+            onClick = actions::addWidget,
         )
     }
 }

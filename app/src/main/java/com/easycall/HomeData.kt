@@ -82,6 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The calls of the page with all of them, and only the missed ones. */
 data class History(val all: List<CallDay>, val missed: List<CallDay>)
@@ -186,6 +187,10 @@ class HomeData(private val app: EasyCallApp) {
             }
         }.flowOn(Dispatchers.Default)
     }
+
+    /** Whether the number is in the contacts. Waits for these if the app has only just been started, by that very call. */
+    suspend fun isInContacts(number: String): Boolean =
+        withTimeoutOrNull(5_000) { book.first { it !is Part.Loading } }?.value?.contains(number) == true
 
     /** Whether the lists are on the screen. */
     val isSeen = MutableStateFlow(false)

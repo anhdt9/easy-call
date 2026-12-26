@@ -17,10 +17,12 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
+import android.os.UserManager
 import android.telephony.SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX
 import android.telephony.TelephonyManager.ACTION_PHONE_STATE_CHANGED
 import android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER
 import android.telephony.TelephonyManager.EXTRA_STATE
+import android.telephony.TelephonyManager.EXTRA_STATE_RINGING
 import android.util.Log
 import com.easycall.data.HelpCalls
 
@@ -127,12 +129,13 @@ class StartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         ReadyService.start(context)
         if (intent.action != ACTION_PHONE_STATE_CHANGED) return
-        HelpCalls(context).onState(
-            sim = intent.getIntExtra(EXTRA_SUBSCRIPTION_INDEX, -1),
-            state = intent.getStringExtra(EXTRA_STATE),
-            // Despite its name this is also the number that was dialled, in whichever app.
-            number = intent.getStringExtra(EXTRA_INCOMING_NUMBER),
-        )
+        val state = intent.getStringExtra(EXTRA_STATE)
+        // Despite its name this is also the number that was dialled, in whichever app.
+        val number = intent.getStringExtra(EXTRA_INCOMING_NUMBER)
+        HelpCalls(context).onState(sim = intent.getIntExtra(EXTRA_SUBSCRIPTION_INDEX, -1), state, number)
+        // Before the first unlock nobody can tell who is calling.
+        val isUnlocked = context.getSystemService(UserManager::class.java).isUserUnlocked
+        if (state == EXTRA_STATE_RINGING && !number.isNullOrEmpty() && isUnlocked) context.loudRing.onRinging(number)
     }
 }
 
