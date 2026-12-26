@@ -191,6 +191,12 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
                 isAlert = true, onClick = actions::allowNotifying,
             )
         }
+        if (actions.isNoticeShown) {
+            LinkRow(
+                glyphs.rows, "Ẩn thông báo chạy nền", "Mở trang “Luôn sẵn sàng”, gạt nút trên cùng sang tắt. App vẫn luôn chạy.",
+                onClick = actions::hideNotice,
+            )
+        }
         LinkRow(
             glyphs.picture, "Ảnh người thân", "Đưa ra màn hình chính, chạm là gọi",
             onClick = actions::addWidget,

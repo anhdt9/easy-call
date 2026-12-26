@@ -60,7 +60,6 @@ class Glyphs(density: Density) {
     val back = density.line("M15,5L8,12L15,19", 27.dp, 2.8f)
     val next = density.line("M9.5,6L15.500,12L9.5,18", 22.dp, 2.6f)
     val remove = density.line("M7,7L17,17M17,7L7,17", 22.dp, 3f)
-    val toTop = density.line("M5,4.500H19M5.500,15L12,8.500L18.500,15M12,9V20.500", 27.dp, 2.8f)
     val hide = density.line("M3,9.6L12,14.4L21,9.6", 30.dp, 2.9f)
     val delete = density.line("M8,5.5H21V18.5H8L2.5,12zM11.5,9.5L16.5,14.5M16.5,9.5L11.5,14.5", 27.dp, 2.3f)
     val addPerson = density.line(

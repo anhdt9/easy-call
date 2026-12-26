@@ -57,6 +57,8 @@ class MainActivity : LookActivity(), HomeActions {
         private set
     override var mayNotify by mutableStateOf(true)
         private set
+    override var isNoticeShown by mutableStateOf(false)
+        private set
     private var contentShown = false
     private var askedAt = 0L
     private val roles by lazy { getSystemService(RoleManager::class.java) }
@@ -126,6 +128,7 @@ class MainActivity : LookActivity(), HomeActions {
         ReadyService.start(this)
         mayCall = may(CALL_PHONE) && may(READ_PHONE_STATE)
         missingRingPermissions = missingLoudRingPermissions(::may)
+        isNoticeShown = ReadyService.isNoticeShown(this)
         mayNotify = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         blocker = when {
             !roles.isRoleAvailable(ROLE_CALL_SCREENING) -> Blocker.Impossible
@@ -187,6 +190,8 @@ class MainActivity : LookActivity(), HomeActions {
         } else {
             open(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, packageName))
         }
+
+    override fun hideNotice() = open(ReadyService.noticeSettings(this))
 
     /** Asks the user to pick this app as the one that blocks calls. The phone app stays the same. */
     override fun allowBlocking() {

@@ -59,6 +59,10 @@ interface HomeActions {
     fun allowLoudRing()
     val mayNotify: Boolean
     fun allowNotifying()
+
+    /** Of the service that keeps the app running. */
+    val isNoticeShown: Boolean
+    fun hideNotice()
     fun allowBlocking()
     fun openBlockedNumbers()
     fun addWidget()
@@ -175,12 +179,6 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
             keypadButtonShown,
             Modifier.align(Alignment.BottomCenter).systemBarsPadding().padding(bottom = 4.dp),
         ) { keypadOpen = true }
-        // Next to it, on the side of the pictures, and there at the same times.
-        ToTopButton(
-            keypadButtonShown && contactList.canScrollBackward,
-            Modifier.align(Alignment.BottomStart).systemBarsPadding().padding(start = 10.dp, bottom = 4.dp),
-            onClick = glide::toStart,
-        )
         Keypad(
             keypadOpen, sims,
             onCall = { number, sim ->

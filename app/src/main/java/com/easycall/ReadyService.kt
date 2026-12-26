@@ -18,6 +18,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.SystemClock
 import android.os.UserManager
+import android.provider.Settings
 import android.telephony.SubscriptionManager.EXTRA_SUBSCRIPTION_INDEX
 import android.telephony.TelephonyManager.ACTION_PHONE_STATE_CHANGED
 import android.telephony.TelephonyManager.EXTRA_INCOMING_NUMBER
@@ -102,6 +103,21 @@ class ReadyService : Service() {
 
         @SuppressLint("StaticFieldLeak") // Cleared when the service ends.
         private var instance: ReadyService? = null
+
+        /**
+         * Whether the notification that Android demands of such a service is to be seen. No app can take it away
+         * by itself. Once the user has done so on the page [noticeSettings], it never comes back.
+         */
+        fun isNoticeShown(context: Context): Boolean {
+            val notifications = context.getSystemService(NotificationManager::class.java)
+            // On the very first start the service has yet to make the channel, and with it the notification.
+            val importance = notifications.getNotificationChannel(CHANNEL_ID)?.importance
+            return notifications.areNotificationsEnabled() && importance != NotificationManager.IMPORTANCE_NONE
+        }
+
+        fun noticeSettings(context: Context) = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+            .putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL_ID)
 
         /** Every way to start it leads through here. */
         fun start(context: Context) {
