@@ -60,7 +60,6 @@ data class ContactBook(val items: List<ContactItem>) {
     private val names by lazy { people.mapTo(HashSet()) { it.title.lowercase() } }
 
     fun personWith(number: String): ContactItem.Person? = byNumber[phoneKey(number)]?.first()
-    fun nameOf(number: String): String? = personWith(number)?.name
     operator fun contains(number: String): Boolean = personWith(number) != null
 
     /**

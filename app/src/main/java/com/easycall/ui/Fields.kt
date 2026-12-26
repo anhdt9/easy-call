@@ -88,12 +88,12 @@ fun Field(
 
 /** An icon without anything behind it, for within a card or a field. */
 @Composable
-fun IconButton(label: String, icon: ImageBitmap, color: Color = Colors.Dim, onClick: () -> Unit) = Spacer(
+fun IconButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
     Modifier
         .size(48.dp)
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }
-        .drawBehind { drawIcon(icon, color) }
+        .drawBehind { drawIcon(icon, Colors.Dim) }
 )
 
 /** Quiet, unless it [isMain], which is what the page is for. */

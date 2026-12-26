@@ -99,8 +99,8 @@ class ContactBookTest {
     @Test
     fun `a caller is named however the call log spells the number`() {
         val book = book(contact("Mẹ", "0912 345 678"))
-        assertEquals("Mẹ", book.nameOf("+84912345678"))
-        assertNull(book.nameOf("0912345679"))
+        assertEquals("Mẹ", book.personWith("+84912345678")?.name)
+        assertNull(book.personWith("0912345679"))
     }
 
     /** The number that a touch calls for the one who was [kept], or why it calls nobody. */

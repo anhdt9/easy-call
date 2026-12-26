@@ -1,0 +1,95 @@
+# Easy Call
+
+Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm nút xanh là gọi ngay.
+
+Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
+
+Phiên bản hiện tại: **2.6** (versionCode 17).
+
+## Tính năng
+
+**Màn hình chính**
+- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, cuộc gọi nhỡ màu đỏ, số lạ có nút Lưu.
+- Hay gọi: 8 người gọi nhiều nhất, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
+- Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh. Chạm vào phần cuộc gọi phía trên để về đầu.
+- Bàn phím số, chọn được SIM khi máy có hai SIM.
+
+**Danh bạ và lịch sử**
+- Tìm theo tên không cần gõ dấu, hoặc theo số.
+- Thêm, sửa, xoá liên lạc. Người mới được lưu vào tài khoản Google nếu máy có.
+- Xem toàn bộ cuộc gọi, xoá từng cuộc hoặc chọn nhiều cuộc.
+
+**Người quen gọi là reo to**
+- Số có trong danh bạ luôn đổ chuông ở mức to nhất, kể cả khi máy đang im lặng, rung hoặc Không làm phiền.
+
+**Chặn cuộc gọi**
+- Chặn số lạ, số nước ngoài, số ẩn và các đầu số tự nhập.
+- Không bao giờ chặn người trong danh bạ và số đã gọi trong 7 ngày qua.
+- Số lạ gọi lại trong vòng 5 phút thì đổ chuông (tắt được).
+- Sau khi gọi 112, 113, 114 hoặc 115, app ngừng chặn 2 ngày.
+- Khi không kiểm tra được hoặc quá 3 giây, app cho cuộc gọi đổ chuông.
+
+**Ngoài màn hình chính của máy**
+- Ảnh người thân: ô 1×1, chạm là gọi.
+- Số cuộc gọi nhỡ trên biểu tượng app. Pixel chỉ hiện dấu chấm.
+
+**Cài đặt**
+- Số cuộc gọi hiển thị, cỡ chữ (Vừa, To, Rất to), giao diện (Sáng, Tối, Theo máy).
+
+## Cài lên điện thoại
+
+1. Mở file `easy-call.apk` trên điện thoại và cài. Bản mới cài đè lên bản cũ, không mất cài đặt.
+2. Mở app, bấm **Tiếp tục** và cho phép tất cả những gì máy hỏi.
+3. Khi máy hỏi, chọn Easy Call làm ứng dụng chặn cuộc gọi và cho phép chạy không giới hạn pin.
+4. Vào **Cài đặt → Khác → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
+5. Riêng Xiaomi: vào cài đặt máy, bật **Tự khởi chạy** cho Easy Call.
+
+Kiểm tra lại: để máy im lặng rồi gọi vào từ một số trong danh bạ, máy phải reo to. Khởi động lại máy, không mở app và gọi lần nữa, máy vẫn phải reo to.
+
+Nếu dùng **Buộc dừng** trong cài đặt máy, app có thể nằm im cho đến khi được mở lại.
+
+## Quyền
+
+| Quyền | Để làm gì |
+|---|---|
+| Danh bạ (đọc, ghi) | Hiện tên và ảnh, nhận ra người quen, thêm, sửa và xoá liên lạc |
+| Nhật ký cuộc gọi (đọc, ghi) | Hiện và xoá cuộc gọi, tính "Hay gọi", biết số đang gọi đến |
+| Gọi điện, trạng thái điện thoại | Gọi ngay khi chạm, chọn SIM, biết lúc máy đổ chuông |
+| Thông báo | Số cuộc gọi nhỡ trên biểu tượng |
+| Chạy nền, khởi động cùng máy, báo thức chính xác, bỏ giới hạn pin | Giữ app luôn chạy và tự chạy lại |
+
+Sao lưu của Android chỉ gồm các lựa chọn trong Cài đặt (có cả các đầu số bị chặn), không gồm danh bạ, cuộc gọi hay người trong ô ảnh.
+
+## Build
+
+Cần JDK 17 và Android SDK 37. Đường dẫn SDK nằm trong `local.properties` (`sdk.dir=...`), file này không đưa lên Git.
+
+```bash
+./gradlew :app:assembleRelease :app:testDebugUnitTest :app:lintRelease
+```
+
+APK nằm ở `app/build/outputs/apk/release/app-release.apk`.
+
+Khi ra bản mới, tăng `versionCode` và `versionName` trong [app/build.gradle.kts](app/build.gradle.kts), và sửa số phiên bản ở đầu file này.
+
+> **Giữ khoá ký.** APK được ký bằng khoá debug của máy tính đã build: `~/.android/debug.keystore` (Windows: `C:\Users\<tên>\.android\debug.keystore`). Khoá này không có trong Git. Mất khoá hoặc build ở máy khác thì không cài đè được, phải gỡ app cũ. Hãy sao lưu ở nơi riêng tư.
+
+## Mã nguồn
+
+Kotlin và Jetpack Compose, chỉ dùng Compose Foundation. Mã chính ở [app/src/main/java/com/easycall](app/src/main/java/com/easycall), test ở [app/src/test](app/src/test/java/com/easycall).
+
+| Phần | Nội dung |
+|---|---|
+| [MainActivity](app/src/main/java/com/easycall/MainActivity.kt), [LookActivity](app/src/main/java/com/easycall/LookActivity.kt) | Màn hình duy nhất, xin quyền, giao diện sáng tối |
+| [HomeData](app/src/main/java/com/easycall/HomeData.kt) | Đọc danh bạ và cuộc gọi, giữ sẵn trong bộ nhớ, tự cập nhật |
+| [ReadyService](app/src/main/java/com/easycall/ReadyService.kt) | Giữ app luôn chạy và các cách để nó tự chạy lại |
+| [LoudRing](app/src/main/java/com/easycall/LoudRing.kt) | Reo to khi người quen gọi |
+| [BlockService](app/src/main/java/com/easycall/BlockService.kt) | Trả lời Android có chặn cuộc gọi hay không |
+| [MissedCalls](app/src/main/java/com/easycall/MissedCalls.kt) | Số cuộc gọi nhỡ trên biểu tượng |
+| [FamilyWidget](app/src/main/java/com/easycall/FamilyWidget.kt), [FamilyPhotos](app/src/main/java/com/easycall/FamilyPhotos.kt), [PickPersonActivity](app/src/main/java/com/easycall/PickPersonActivity.kt) | Ô ảnh người thân |
+| [data/](app/src/main/java/com/easycall/data) | Quy tắc và dữ liệu: số điện thoại, chặn, tìm kiếm, sửa danh bạ, cài đặt |
+| [ui/](app/src/main/java/com/easycall/ui) | Các trang và thành phần giao diện |
+
+## Giấy phép
+
+Phông chữ Plus Jakarta Sans dùng theo [SIL Open Font License](licenses/PlusJakartaSans-OFL.txt).

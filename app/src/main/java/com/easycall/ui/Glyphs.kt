@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -117,17 +116,13 @@ private fun Density.line(path: String, size: Dp, stroke: Float = 2.4f) = picture
 private fun Density.solid(path: String, size: Dp) = picture(size) { icon(path, size) }
 
 /** Draws [data], which is written on a 24 × 24 grid, in the middle: filled, or as a line [stroke] units wide. */
-fun DrawScope.icon(data: String, size: Dp, stroke: Float = 0f, color: Color = Color.White) {
+private fun DrawScope.icon(data: String, side: Dp, stroke: Float = 0f) {
     val path = PathParser().parsePathString(data).toPath()
-    drawPathIn(path, size, color, stroke)
-}
-
-private fun DrawScope.drawPathIn(path: Path, side: Dp, color: Color, stroke: Float) {
     val factor = side.toPx() / 24
     val corner = Offset((size.width - side.toPx()) / 2, (size.height - side.toPx()) / 2)
     drawContext.transform.translate(corner.x, corner.y)
     scale(factor, pivot = Offset.Zero) {
-        drawPath(path, color, style = if (stroke > 0f) Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round) else Fill)
+        drawPath(path, Color.White, style = if (stroke > 0f) Stroke(stroke, cap = StrokeCap.Round, join = StrokeJoin.Round) else Fill)
     }
     drawContext.transform.translate(-corner.x, -corner.y)
 }
@@ -145,17 +140,16 @@ private fun Density.picture(side: Dp, draw: DrawScope.() -> Unit): ImageBitmap {
 fun Blend.brush(size: Size): Brush =
     Brush.linearGradient(listOf(bright, deep), start = Offset(size.width * 0.1f, 0f), end = Offset(size.width * 0.9f, size.height))
 
-fun DrawScope.drawIcon(icon: ImageBitmap, color: Color, center: Offset = this.center, alpha: Float = 1f) = drawImage(
+fun DrawScope.drawIcon(icon: ImageBitmap, color: Color, center: Offset = this.center) = drawImage(
     icon,
     Offset(center.x - icon.width / 2f, center.y - icon.height / 2f),
-    alpha,
     colorFilter = ColorFilter.tint(color),
 )
 
-fun DrawScope.drawCentered(image: ImageBitmap, alpha: Float = 1f) =
-    drawImage(image, Offset((size.width - image.width) / 2, (size.height - image.height) / 2), alpha)
+fun DrawScope.drawCentered(image: ImageBitmap) =
+    drawImage(image, Offset((size.width - image.width) / 2, (size.height - image.height) / 2))
 
-const val HANDSET =
+private const val HANDSET =
     "M6.62,10.79c1.44,2.83 3.76,5.14 6.59,6.59l2.2,-2.2c0.27,-0.27 0.67,-0.36 1.02,-0.24 " +
         "1.12,0.37 2.33,0.57 3.57,0.57 0.55,0 1,0.45 1,1V20c0,0.55 -0.45,1 -1,1 " +
         "-9.39,0 -17,-7.61 -17,-17 0,-0.55 0.45,-1 1,-1h3.5c0.55,0 1,0.45 1,1 " +
@@ -197,8 +191,3 @@ private const val GEAR =
 
 private const val STAR =
     "M12,17.27L18.18,21l-1.64,-7.03L22,9.24l-7.19,-0.61L12,2 9.19,8.63 2,9.24l5.46,4.73L5.82,21z"
-
-/** Somebody of whom nothing is known. */
-const val PERSON =
-    "M12,12c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4zM12,14c-2.67,0 " +
-        "-8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z"

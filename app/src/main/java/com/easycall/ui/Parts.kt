@@ -88,7 +88,7 @@ fun <T : Any> lastOf(value: T?): T? {
 
 /** An icon on a small card, 48 dp wide, and touched on 56. */
 @Composable
-fun RoundButton(label: String, icon: ImageBitmap, color: Color = Colors.Card, onClick: () -> Unit) = Spacer(
+fun RoundButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
     Modifier
         .size(56.dp)
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
@@ -96,7 +96,7 @@ fun RoundButton(label: String, icon: ImageBitmap, color: Color = Colors.Card, on
         .drawBehind {
             val side = 48.dp.toPx()
             val corner = Offset((size.width - side) / 2, (size.height - side) / 2)
-            drawRoundRect(color, corner, Size(side, side), CornerRadius(side * CORNER))
+            drawRoundRect(Colors.Card, corner, Size(side, side), CornerRadius(side * CORNER))
             drawIcon(icon, Colors.Text)
         }
 )

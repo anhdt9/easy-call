@@ -10,15 +10,18 @@ data class NameLines(val lines: List<String>, val size: Float)
 /** The height of a line, for letters of size 1. */
 const val LINE = 1.18f
 
+/** The smallest letters in which a name is written, in dp. */
+private const val SMALLEST = 12f
+
 /**
  * Writes [name] in letters as large as the [width] allows: on one line, where they may have the size [one],
  * or on two if they are larger then, up to the size [two]. The end of a name is left out before its letters get
- * any smaller than [smallest]. [widthOf] tells how wide a text is in letters of size 1.
+ * any smaller than [SMALLEST]. [widthOf] tells how wide a text is in letters of size 1.
  */
-fun fitName(name: String, width: Float, one: Float, two: Float, widthOf: (String) -> Float, smallest: Float = 12f): NameLines {
+fun fitName(name: String, width: Float, one: Float, two: Float, widthOf: (String) -> Float): NameLines {
     fun fit(lines: List<String>, largest: Float) =
-        NameLines(lines, minOf(largest, width / lines.maxOf(widthOf)).coerceAtLeast(smallest))
-    val longest = width / smallest
+        NameLines(lines, minOf(largest, width / lines.maxOf(widthOf)).coerceAtLeast(SMALLEST))
+    val longest = width / SMALLEST
     val oneLine = fit(listOf(name), one)
     val twoLines = fit(inTwo(name, longest, widthOf) ?: return oneLine, two)
     return if (widthOf(name) <= longest && oneLine.size >= twoLines.size) oneLine else twoLines
