@@ -189,9 +189,9 @@ class HomeData(private val app: EasyCallApp) {
         }.flowOn(Dispatchers.Default)
     }
 
-    /** Whether the number is in the contacts. Waits for these if the app has only just been started, by that very call. */
-    suspend fun isInContacts(number: String): Boolean =
-        withTimeoutOrNull(5_000) { book.first { it !is Part.Loading } }?.value?.contains(number) == true
+    /** Who in the contacts has that number. Waits for these if the app has only just been started, by that very call. */
+    suspend fun contactWith(number: String): ContactItem.Person? =
+        withTimeoutOrNull(5_000) { book.first { it !is Part.Loading } }?.value?.personWith(number)
 
     /** Whether the lists are on the screen. */
     val isSeen = MutableStateFlow(false)

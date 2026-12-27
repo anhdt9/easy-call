@@ -49,7 +49,8 @@ class CallActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val number = intent.data?.schemeSpecificPart
-        if (number != null) phoneCaller.call(number, account = null) else startActivity(Intent(this, MainActivity::class.java))
+        val openApp = { applicationContext.startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (number != null) phoneCaller.callFromOutside(number, ask = openApp) else openApp()
         finish()
     }
 }

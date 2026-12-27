@@ -74,7 +74,7 @@ class Pages(
         val person = now.person ?: return
         val who = person.name ?: now.numbers.first().text.text.toString()
         val detail = if (person.numbers.size > 1) "Cả ${person.numbers.size} số của người này sẽ mất." else "Số của người này sẽ mất khỏi danh bạ."
-        question = Question("Xoá $who?", detail, yes = "Xoá", no = "Không xoá", isAlert = true) {
+        question = Question("Xoá $who?", detail, yes = "Xoá", no = "Không xoá", Colors.Remove) {
             if (!now.isBusy) now.finish("Đã xoá $who", "Chưa xoá được, bạn thử lại nhé") { data.remove(person) }
         }
     }
@@ -86,7 +86,7 @@ class Pages(
             editing = null
             return
         }
-        question = Question("Lưu lại chứ?", "Bạn đã sửa nhưng chưa lưu.", yes = "Lưu", no = "Không lưu", isAlert = false, onNo = { editing = null }) { save() }
+        question = Question("Lưu lại chứ?", "Bạn đã sửa nhưng chưa lưu.", yes = "Lưu", no = "Không lưu", Colors.Accent, onNo = { editing = null }) { save() }
     }
 
     /** The calls that are being removed. They leave the page at once, not only when the phone is done with it. */
@@ -103,7 +103,7 @@ class Pages(
     }
 
     fun askToRemove(calls: Set<Long>) {
-        question = Question("Xoá ${calls.size} cuộc gọi?", "Xoá rồi thì không lấy lại được.", yes = "Xoá", no = "Không xoá", isAlert = true) { remove(calls) }
+        question = Question("Xoá ${calls.size} cuộc gọi?", "Xoá rồi thì không lấy lại được.", yes = "Xoá", no = "Không xoá", Colors.Remove) { remove(calls) }
     }
 
     private fun remove(calls: Set<Long>) = actions.whenMayRemoveCalls {

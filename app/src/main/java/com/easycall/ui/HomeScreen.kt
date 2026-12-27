@@ -42,12 +42,15 @@ import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.easycall.HomeData
 import com.easycall.Part
+import com.easycall.data.Caller
 import com.easycall.data.ContactItem.Person
+import com.easycall.data.displayNumber
 import com.easycall.phoneCaller
 import com.easycall.value
 import kotlin.math.max
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** What the home screen leaves to others: the questions that Android asks, and the pages of the phone. */
@@ -57,6 +60,7 @@ interface HomeActions {
     fun allowCalling()
     val missingRingPermissions: List<String>
     fun allowLoudRing()
+    fun chooseVoice()
     val mayNotify: Boolean
     fun allowNotifying()
 
@@ -189,10 +193,30 @@ fun HomeScreen(data: HomeData, blocker: Blocker, mayCall: Boolean, actions: Home
         )
         SettingsPage(settingsOpen, data.settings, blocker, actions, onClose = { settingsOpen = false })
         HomePages(pages, data, contacts, actions)
+        DoubtfulCall(data, caller)
     }
 }
 
 private const val AWAY_MS = 60_000L
+
+/** Asks about a call that may have been touched off in a pocket. Without an answer nobody is called. */
+@Composable
+private fun DoubtfulCall(data: HomeData, caller: Caller) {
+    val call by caller.doubtful.collectAsState()
+    LaunchedEffect(call) {
+        delay(20_000)
+        caller.forgetDoubtful()
+    }
+    val question = remember(call) {
+        call?.let {
+            val who = data.personWith(it.number)?.title ?: displayNumber(it.number)
+            Question("Gọi $who?", "Phía trên màn hình đang bị che.", yes = "Gọi", no = "Không gọi", Colors.CallButton) {
+                caller.callNow(it.number, it.account)
+            }
+        }
+    }
+    QuestionSheet(question, onClose = caller::forgetDoubtful)
+}
 
 /**
  * The contacts moving by themselves. When the finger lets go of them, they glide on to where a call ends,

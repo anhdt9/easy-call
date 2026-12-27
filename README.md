@@ -4,7 +4,7 @@
 
 Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
 
-Phiên bản hiện tại: **3.1** (versionCode 19).
+Phiên bản hiện tại: **3.2** (versionCode 20).
 
 ## Tính năng
 
@@ -13,6 +13,7 @@ Phiên bản hiện tại: **3.1** (versionCode 19).
 - Hay gọi: 8 người gọi nhiều nhất trên nền xanh, ảnh có dấu gọi màu xanh, chạm là gọi ngay, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
 - Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh. Chạm vào phần cuộc gọi phía trên để về đầu. Số điện thoại chỉ hiện khi có nhiều người trùng tên.
 - Bàn phím số, chọn được SIM khi máy có hai SIM.
+- Chống gọi nhầm trong túi: khi cảm biến phía trên màn hình bị che, chạm vào người nào thì app hỏi lại rồi mới gọi (cả ở ô ảnh ngoài màn hình chính). 112, 113, 114, 115 luôn gọi ngay. Cảm biến bị che liên tục quá 3 ngày thì app coi là hỏng và không hỏi nữa.
 
 **Danh bạ và lịch sử**
 - Tìm theo tên không cần gõ dấu, hoặc theo số.
@@ -21,6 +22,7 @@ Phiên bản hiện tại: **3.1** (versionCode 19).
 
 **Người quen gọi là reo to**
 - Số có trong danh bạ luôn đổ chuông ở mức to nhất, kể cả khi máy đang im lặng, rung hoặc Không làm phiền.
+- Máy đọc tên người gọi giữa các hồi chuông, ví dụ "Con gái Lan gọi". Cần một giọng đọc tiếng Việt trên máy; nếu chưa có, trang Cài đặt sẽ báo.
 
 **Chặn cuộc gọi**
 - Chặn số lạ, số nước ngoài, số ẩn và các đầu số tự nhập.
@@ -35,6 +37,7 @@ Phiên bản hiện tại: **3.1** (versionCode 19).
 
 **Cài đặt**
 - Số cuộc gọi hiển thị, cỡ chữ (Vừa, To, Rất to), giao diện (Sáng, Tối, Theo máy).
+- Bật tắt: reo to, đọc tên người gọi, gọi đi bật loa ngoài. Cả ba mặc định bật. Khi đang nối tai nghe, máy trợ thính hoặc loa xe thì không bật loa ngoài.
 
 ## Cài lên điện thoại
 
@@ -83,7 +86,9 @@ Kotlin và Jetpack Compose, chỉ dùng Compose Foundation. Mã chính ở [app/
 | [MainActivity](app/src/main/java/com/easycall/MainActivity.kt), [LookActivity](app/src/main/java/com/easycall/LookActivity.kt) | Màn hình duy nhất, xin quyền, giao diện sáng tối |
 | [HomeData](app/src/main/java/com/easycall/HomeData.kt) | Đọc danh bạ và cuộc gọi, giữ sẵn trong bộ nhớ, tự cập nhật |
 | [ReadyService](app/src/main/java/com/easycall/ReadyService.kt) | Giữ app luôn chạy và các cách để nó tự chạy lại |
-| [LoudRing](app/src/main/java/com/easycall/LoudRing.kt) | Reo to khi người quen gọi |
+| [LoudRing](app/src/main/java/com/easycall/LoudRing.kt) | Reo to khi người quen gọi, đọc tên người gọi |
+| [Voice](app/src/main/java/com/easycall/Voice.kt), [Volumes](app/src/main/java/com/easycall/Volumes.kt) | Giọng đọc tiếng Việt của máy, đổi âm lượng rồi trả lại như cũ |
+| [Pocket](app/src/main/java/com/easycall/data/Pocket.kt) | Cảm biến cho biết máy có đang ở trong túi không |
 | [BlockService](app/src/main/java/com/easycall/BlockService.kt) | Trả lời Android có chặn cuộc gọi hay không |
 | [MissedCalls](app/src/main/java/com/easycall/MissedCalls.kt) | Số cuộc gọi nhỡ trên biểu tượng |
 | [FamilyWidget](app/src/main/java/com/easycall/FamilyWidget.kt), [FamilyPhotos](app/src/main/java/com/easycall/FamilyPhotos.kt), [PickPersonActivity](app/src/main/java/com/easycall/PickPersonActivity.kt) | Ô ảnh người thân |

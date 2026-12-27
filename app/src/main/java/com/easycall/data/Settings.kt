@@ -139,6 +139,26 @@ class Settings(context: Context) {
         prefs.edit().putBoolean(RINGS_LOUDLY, on).apply()
     }
 
+    private val _saysName = MutableStateFlow(prefs.getBoolean(SAYS_NAME, true))
+
+    /** Whether the phone says who is calling, for everybody in the contacts. */
+    val saysName: StateFlow<Boolean> = _saysName.asStateFlow()
+
+    fun setSaysName(on: Boolean) {
+        _saysName.value = on
+        prefs.edit().putBoolean(SAYS_NAME, on).apply()
+    }
+
+    private val _speakerOn = MutableStateFlow(prefs.getBoolean(SPEAKER_ON, true))
+
+    /** Whether calls made with this app begin with the loudspeaker. */
+    val speakerOn: StateFlow<Boolean> = _speakerOn.asStateFlow()
+
+    fun setSpeakerOn(on: Boolean) {
+        _speakerOn.value = on
+        prefs.edit().putBoolean(SPEAKER_ON, on).apply()
+    }
+
     /**
      * True only the first time it is asked about [question]. Kept out of the preferences, because a
      * backup restores those: a new phone has to ask again.
@@ -160,6 +180,8 @@ class Settings(context: Context) {
         private const val BLOCKED_STARTS = "blocked_starts"
         private const val SECOND_CALL_RINGS = "second_call_rings"
         private const val RINGS_LOUDLY = "rings_loudly"
+        private const val SAYS_NAME = "says_name"
+        private const val SPEAKER_ON = "speaker_on"
 
         /** The size for somebody who has chosen [letters] on a phone whose own size is [phone]. Never less than there, if that is large. */
         fun fontScale(letters: Letters, phone: Float): Float =

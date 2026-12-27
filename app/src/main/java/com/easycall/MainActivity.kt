@@ -122,6 +122,17 @@ class MainActivity : LookActivity(), HomeActions {
         holdFirstFrame()
     }
 
+    override fun onStart() {
+        super.onStart()
+        phoneCaller.pocket.watch()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        phoneCaller.pocket.stopWatching()
+        phoneCaller.forgetDoubtful()
+    }
+
     override fun onResume() {
         super.onResume()
         homeData.refresh()
@@ -192,6 +203,9 @@ class MainActivity : LookActivity(), HomeActions {
         }
 
     override fun hideNotice() = open(ReadyService.noticeSettings(this))
+
+    /** Where a voice can be chosen or fetched. Android has no public name for that page. */
+    override fun chooseVoice() = open(Intent("com.android.settings.TTS_SETTINGS"))
 
     /** Asks the user to pick this app as the one that blocks calls. The phone app stays the same. */
     override fun allowBlocking() {

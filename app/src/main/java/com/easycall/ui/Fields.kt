@@ -106,14 +106,14 @@ fun SmallButton(text: String, isMain: Boolean = true, onClick: () -> Unit) = Box
     Alignment.Center,
 ) { BasicText(text, style = Texts.Button.copy(color = if (isMain) Color.White else Colors.Text, fontSize = Texts.Setting.fontSize)) }
 
-/** Asked before something is lost. Going back answers nothing. */
+/** Asked before something is lost, or done by mistake. Going back answers nothing. */
 class Question(
     val title: String,
     val detail: String?,
     val yes: String,
     val no: String,
-    /** Whether [yes] is what cannot be undone. */
-    val isAlert: Boolean,
+    /** Of the button for [yes]. */
+    val color: Color,
     val onNo: () -> Unit = {},
     val onYes: () -> Unit,
 )
@@ -147,7 +147,7 @@ fun QuestionSheet(question: Question?, onClose: () -> Unit) {
             ) {
                 BasicText(shown.title, style = Texts.Section)
                 if (shown.detail != null) BasicText(shown.detail, style = Texts.Body.copy(color = Colors.Dim))
-                WideButton(shown.yes, if (shown.isAlert) Colors.Remove else Colors.Accent) { onClose(); shown.onYes() }
+                WideButton(shown.yes, shown.color) { onClose(); shown.onYes() }
                 PlainButton(shown.no) { onClose(); shown.onNo() }
             }
         }

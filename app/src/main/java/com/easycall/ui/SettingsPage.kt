@@ -23,18 +23,24 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.easycall.Voice
 import com.easycall.data.Letters
 import com.easycall.data.Settings
 import com.easycall.data.Theme
+import kotlinx.coroutines.launch
 
 /** What can be set, short enough for one screen. All about blocking is on a page of its own. */
 @Composable
@@ -142,6 +148,7 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
     val title = "Người quen gọi là reo to"
     if (missing.isEmpty()) {
         SwitchRow(title, ringsLoudly, "Kể cả khi máy tắt chuông", settings::setRingsLoudly)
+        NameSetting(settings, actions::chooseVoice)
     } else {
         val needs = missing.joinToString(", ") {
             when (it) {
@@ -153,11 +160,31 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
         val status = if (ringsLoudly) "Chưa thể reo to" else "Đang tắt"
         LinkRow(title, "$status. Bấm để cho phép xem $needs.", isAlert = ringsLoudly, onClick = actions::allowLoudRing)
     }
+    val speakerOn by settings.speakerOn.collectAsState()
+    SwitchRow("Gọi đi bật loa ngoài", speakerOn, onChange = settings::setSpeakerOn)
     if (!actions.mayNotify) {
         LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
     }
     LinkRow("Thêm ảnh người thân ra màn hình chính", onClick = actions::addWidget)
     if (actions.isNoticeShown) {
         LinkRow("Ẩn thông báo chạy nền", "Ở trang “Luôn sẵn sàng”, gạt nút trên cùng sang tắt", onClick = actions::hideNotice)
+    }
+}
+
+/** Whether the phone says who is calling. Looks for a voice each time the page comes up, also back from [onChoose]. */
+@Composable
+private fun NameSetting(settings: Settings, onChoose: () -> Unit) {
+    val on by settings.saysName.collectAsState()
+    val context = LocalContext.current
+    var hasVoice by remember { mutableStateOf(true) }
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
+        val look = scope.launch { hasVoice = Voice.open(context)?.also(Voice::close) != null }
+        onPauseOrDispose { look.cancel() }
+    }
+    if (hasVoice || !on) {
+        SwitchRow("Đọc tên người gọi", on, onChange = settings::setSaysName)
+    } else {
+        LinkRow("Đọc tên người gọi", "Máy chưa có giọng tiếng Việt. Bấm để chọn.", isAlert = true, onClick = onChoose)
     }
 }

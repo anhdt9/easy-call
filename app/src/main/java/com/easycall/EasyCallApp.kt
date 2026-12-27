@@ -20,7 +20,7 @@ class EasyCallApp : Application() {
     val data by lazy { HomeData(this) }
 
     /** Shared by all pages, so that a double tap counts once wherever it lands. */
-    val caller by lazy { Caller(this) }
+    val caller by lazy { Caller(this, settings) }
 
     /** Like [data]. */
     val loudRing by lazy { LoudRing(this) }
