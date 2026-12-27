@@ -159,6 +159,16 @@ class Settings(context: Context) {
         prefs.edit().putBoolean(SPEAKER_ON, on).apply()
     }
 
+    private val _answersOnSpeaker = MutableStateFlow(prefs.getBoolean(ANSWERS_ON_SPEAKER, true))
+
+    /** The same for calls that come in, see AnswerService. */
+    val answersOnSpeaker: StateFlow<Boolean> = _answersOnSpeaker.asStateFlow()
+
+    fun setAnswersOnSpeaker(on: Boolean) {
+        _answersOnSpeaker.value = on
+        prefs.edit().putBoolean(ANSWERS_ON_SPEAKER, on).apply()
+    }
+
     /**
      * True only the first time it is asked about [question]. Kept out of the preferences, because a
      * backup restores those: a new phone has to ask again.
@@ -182,6 +192,7 @@ class Settings(context: Context) {
         private const val RINGS_LOUDLY = "rings_loudly"
         private const val SAYS_NAME = "says_name"
         private const val SPEAKER_ON = "speaker_on"
+        private const val ANSWERS_ON_SPEAKER = "answers_on_speaker"
 
         /** The size for somebody who has chosen [letters] on a phone whose own size is [phone]. Never less than there, if that is large. */
         fun fontScale(letters: Letters, phone: Float): Float =

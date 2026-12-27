@@ -4,7 +4,7 @@
 
 Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
 
-Phiên bản hiện tại: **3.2** (versionCode 20).
+Phiên bản hiện tại: **3.3** (versionCode 21).
 
 ## Tính năng
 
@@ -37,7 +37,7 @@ Phiên bản hiện tại: **3.2** (versionCode 20).
 
 **Cài đặt**
 - Số cuộc gọi hiển thị, cỡ chữ (Vừa, To, Rất to), giao diện (Sáng, Tối, Theo máy).
-- Bật tắt: reo to, đọc tên người gọi, gọi đi bật loa ngoài. Cả ba mặc định bật. Khi đang nối tai nghe, máy trợ thính hoặc loa xe thì không bật loa ngoài.
+- Bật tắt: reo to, đọc tên người gọi, gọi đi bật loa ngoài, gọi đến bật loa ngoài. Tất cả mặc định bật. Khi đang nối tai nghe, máy trợ thính hoặc loa xe thì không bật loa ngoài.
 
 ## Cài lên điện thoại
 
@@ -46,6 +46,13 @@ Phiên bản hiện tại: **3.2** (versionCode 20).
 3. Khi máy hỏi, chọn Easy Call làm ứng dụng chặn cuộc gọi và cho phép chạy không giới hạn pin.
 4. Vào **Cài đặt → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
 5. Riêng Xiaomi: vào cài đặt máy, bật **Tự khởi chạy** cho Easy Call.
+6. Để cuộc gọi đến cũng tự bật loa ngoài (Android 12 trở lên), cấp quyền một lần từ máy tính. Android không cho cấp quyền này trên điện thoại. Bật gỡ lỗi USB (Xiaomi cần bật thêm **Gỡ lỗi USB (Cài đặt bảo mật)**), cắm máy rồi chạy:
+
+   ```bash
+   adb shell appops set --user 0 com.easycall MANAGE_ONGOING_CALLS allow
+   ```
+
+   Sau đó công tắc **Gọi đến bật loa ngoài** hiện ra trong Cài đặt; máy chưa cấp quyền thì không thấy công tắc này. Quyền còn nguyên khi cập nhật app hoặc khởi động lại máy. Gỡ app rồi cài lại thì phải cấp lại. Muốn thu quyền, thay `allow` bằng `default`.
 
 Kiểm tra lại: để máy im lặng rồi gọi vào từ một số trong danh bạ, máy phải reo to. Khởi động lại máy, không mở app và gọi lần nữa, máy vẫn phải reo to.
 
@@ -59,6 +66,7 @@ Nếu dùng **Buộc dừng** trong cài đặt máy, app có thể nằm im cho
 | Nhật ký cuộc gọi (đọc, ghi) | Hiện và xoá cuộc gọi, tính "Hay gọi", biết số đang gọi đến |
 | Gọi điện, trạng thái điện thoại | Gọi ngay khi chạm, chọn SIM, biết lúc máy đổ chuông |
 | Thông báo | Số cuộc gọi nhỡ trên biểu tượng |
+| Tham gia cuộc gọi đang diễn ra (cấp từ máy tính, không bắt buộc) | Bật loa ngoài khi nghe cuộc gọi đến |
 | Chạy nền, khởi động cùng máy, báo thức chính xác, bỏ giới hạn pin | Giữ app luôn chạy và tự chạy lại |
 
 Sao lưu của Android chỉ gồm các lựa chọn trong Cài đặt (có cả các đầu số bị chặn), không gồm danh bạ, cuộc gọi hay người trong ô ảnh.
@@ -88,6 +96,7 @@ Kotlin và Jetpack Compose, chỉ dùng Compose Foundation. Mã chính ở [app/
 | [ReadyService](app/src/main/java/com/easycall/ReadyService.kt) | Giữ app luôn chạy và các cách để nó tự chạy lại |
 | [LoudRing](app/src/main/java/com/easycall/LoudRing.kt) | Reo to khi người quen gọi, đọc tên người gọi |
 | [Voice](app/src/main/java/com/easycall/Voice.kt), [Volumes](app/src/main/java/com/easycall/Volumes.kt) | Giọng đọc tiếng Việt của máy, đổi âm lượng rồi trả lại như cũ |
+| [AnswerService](app/src/main/java/com/easycall/AnswerService.kt) | Bật loa ngoài khi nhấc máy |
 | [Pocket](app/src/main/java/com/easycall/data/Pocket.kt) | Cảm biến cho biết máy có đang ở trong túi không |
 | [BlockService](app/src/main/java/com/easycall/BlockService.kt) | Trả lời Android có chặn cuộc gọi hay không |
 | [MissedCalls](app/src/main/java/com/easycall/MissedCalls.kt) | Số cuộc gọi nhỡ trên biểu tượng |

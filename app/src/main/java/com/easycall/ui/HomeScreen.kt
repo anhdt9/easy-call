@@ -61,6 +61,7 @@ interface HomeActions {
     val missingRingPermissions: List<String>
     fun allowLoudRing()
     fun chooseVoice()
+    val mayAnswerOnSpeaker: Boolean
     val mayNotify: Boolean
     fun allowNotifying()
 

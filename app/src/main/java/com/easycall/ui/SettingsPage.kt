@@ -162,6 +162,11 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
     }
     val speakerOn by settings.speakerOn.collectAsState()
     SwitchRow("Gọi đi bật loa ngoài", speakerOn, onChange = settings::setSpeakerOn)
+    // Nobody could do anything about it on the phone, so without the permission there is nothing to see.
+    if (actions.mayAnswerOnSpeaker) {
+        val answersOnSpeaker by settings.answersOnSpeaker.collectAsState()
+        SwitchRow("Gọi đến bật loa ngoài", answersOnSpeaker, onChange = settings::setAnswersOnSpeaker)
+    }
     if (!actions.mayNotify) {
         LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
     }

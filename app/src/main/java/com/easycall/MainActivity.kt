@@ -57,6 +57,8 @@ class MainActivity : LookActivity(), HomeActions {
         private set
     override var mayNotify by mutableStateOf(true)
         private set
+    override var mayAnswerOnSpeaker by mutableStateOf(false)
+        private set
     override var isNoticeShown by mutableStateOf(false)
         private set
     private var contentShown = false
@@ -139,6 +141,7 @@ class MainActivity : LookActivity(), HomeActions {
         ReadyService.start(this)
         mayCall = may(CALL_PHONE) && may(READ_PHONE_STATE)
         missingRingPermissions = missingLoudRingPermissions(::may)
+        mayAnswerOnSpeaker = AnswerService.mayTakePart(this)
         isNoticeShown = ReadyService.isNoticeShown(this)
         mayNotify = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
         blocker = when {
