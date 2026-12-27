@@ -96,9 +96,12 @@ fun ContactsCard(
                 }
             }
         }
-        AnimatedVisibility(hasBar, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+        // While it fades out there may be nobody left, but it needs its letters until it is gone.
+        val shownIndex = lastOf(index.takeIf { it.isUseful })
+        AnimatedVisibility(hasBar && shownIndex != null, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
+            if (shownIndex == null) return@AnimatedVisibility
             val top = with(LocalDensity.current) { titleHeight.toDp() }
-            LetterBar(index, list, first = titleAt + 1, covered = titleHeight, Modifier.padding(top = top, bottom = 10.dp))
+            LetterBar(shownIndex, list, first = titleAt + 1, covered = titleHeight, Modifier.padding(top = top, bottom = 10.dp))
         }
     }
 }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.easycall"
         minSdk = 30
         targetSdk = 36
-        versionCode = 21
-        versionName = "3.3"
+        versionCode = 22
+        versionName = "3.3.1"
     }
 
     androidResources {

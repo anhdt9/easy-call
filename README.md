@@ -4,7 +4,7 @@
 
 Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
 
-Phiên bản hiện tại: **3.3** (versionCode 21).
+Phiên bản hiện tại: **3.3.1** (versionCode 22).
 
 ## Tính năng
 
