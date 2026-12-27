@@ -1,10 +1,5 @@
 package com.easycall.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -27,14 +21,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.easycall.Part
 import com.easycall.data.ContactItem
@@ -44,8 +38,9 @@ import com.easycall.value
 /**
  * Those called [often], then the favorites, then everybody else by letter. Only the rows on screen exist. The
  * list begins behind the calls, [behind] pixels above its first title. A title stays in sight at the top for as
- * long as something below it does. Once that is the title of the contacts, the [LetterBar] comes. A number only
- * stands below a name that somebody else has, too.
+ * long as something below it does. The [LetterBar] hangs from the title of the contacts and goes where that goes,
+ * so that nothing in the rows ever has to make way for it. A number only stands below a name that somebody else
+ * has, too.
  */
 @Composable
 fun ContactsCard(
@@ -64,13 +59,9 @@ fun ContactsCard(
     val namesakes = remember(items) { namesakesIn(items) }
     val titleAt = if (often.isEmpty()) 1 else 2
     var titleHeight by remember { mutableIntStateOf(0) }
-    val isAmongContacts by remember(list, titleAt) { derivedStateOf { list.firstVisibleItemIndex >= titleAt } }
-    val hasBar = index.isUseful && isAmongContacts
+    var height by remember { mutableIntStateOf(0) }
     val room = if (index.isUseful) LetterBarWidth else Sizes.Margin
-    val free = with(LocalDensity.current) { (room - Sizes.Margin).toPx() }
-    val barShown = animateFloatAsState(if (hasBar) 1f else 0f, tween(200))
-    val wider = remember(free) { { free * (1 - barShown.value) } }
-    Box(modifier) {
+    Box(modifier.onSizeChanged { height = it.height }) {
         LazyColumn(
             Modifier
                 .fillMaxSize()
@@ -83,9 +74,15 @@ fun ContactsCard(
             if (often.isNotEmpty()) item(key = "often") { OftenCard(often, onCall) }
             stickyHeader(key = "title") {
                 val glyphs = LocalGlyphs.current
-                Title(Modifier.onSizeChanged { titleHeight = it.height }) {
-                    HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, Color.White, onClick = onSearch)
-                    HeaderButton("Thêm người mới", glyphs.addPerson, Color.White, onClick = onAdd)
+                Box {
+                    Title(Modifier.onSizeChanged { titleHeight = it.height }) {
+                        HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, Color.White, onClick = onSearch)
+                        HeaderButton("Thêm người mới", glyphs.addPerson, Color.White, onClick = onAdd)
+                    }
+                    if (index.isUseful) {
+                        val below = Modifier.align(Alignment.TopEnd).hanging(titleHeight, maxOf(0, height - titleHeight))
+                        LetterBar(index, list, title = titleAt, covered = titleHeight, below.padding(bottom = 10.dp))
+                    }
                 }
             }
             if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
@@ -93,19 +90,18 @@ fun ContactsCard(
                 when (item) {
                     is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
                     is ContactItem.Person -> PersonRow(item, Modifier.row(end = room), withNumber = item.title.lowercase() in namesakes) {
-                        Box(Modifier.graphicsLayer { translationX = wider() }) { CallButton("Gọi ${item.title}") { onCall(item) } }
+                        CallButton("Gọi ${item.title}") { onCall(item) }
                     }
                 }
             }
         }
-        // While it fades out there may be nobody left, but it needs its letters until it is gone.
-        val shownIndex = lastOf(index.takeIf { it.isUseful })
-        AnimatedVisibility(hasBar && shownIndex != null, Modifier.align(Alignment.TopEnd), enter = fadeIn(), exit = fadeOut()) {
-            if (shownIndex == null) return@AnimatedVisibility
-            val top = with(LocalDensity.current) { titleHeight.toDp() }
-            LetterBar(shownIndex, list, first = titleAt + 1, covered = titleHeight, Modifier.padding(top = top, bottom = 10.dp))
-        }
     }
+}
+
+/** So [far] below the top of what it is in, and so [high], without that getting any higher. */
+private fun Modifier.hanging(far: Int, high: Int) = layout { content, limits ->
+    val placeable = content.measure(Constraints(maxWidth = limits.maxWidth, minHeight = high, maxHeight = high))
+    layout(placeable.width, 0) { placeable.place(0, far) }
 }
 
 /** Says why there is nobody. */

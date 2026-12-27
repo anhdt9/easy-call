@@ -51,21 +51,25 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
+/** As wide as the field in it. */
+private val Track = 38.dp
+
 /** What the rows leave free at the right for the [LetterBar], so that it never lies on a button that calls. */
-val LetterBarWidth = 50.dp
+val LetterBarWidth = Track + Sizes.Margin
 
 /**
- * All letters of the contacts from top to bottom, the one that the list has got to in a large blue field. A touch on
- * a letter goes there. Drawn along, the field moves through everybody, and the letter stands next to the finger,
- * large. [first] is where in the [list] the contacts begin, and [covered] how many pixels of it lie under its title.
+ * All letters of the contacts from top to bottom on a ground of their own, the one that the list has got to in a blue
+ * field. A touch on a letter goes there. Drawn along, the field moves through everybody, and the letter stands next to
+ * the finger, large. [title] is where in the [list] the title of the contacts is, from which this hangs, and [covered]
+ * how many pixels of the list lie under that.
  */
 @Composable
-fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int, modifier: Modifier) {
+fun LetterBar(index: LetterIndex, list: LazyListState, title: Int, covered: Int, modifier: Modifier) {
     val density = LocalDensity.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
-    val slide = remember(index, list, first, covered, density) {
-        with(density) { LetterSlide(index, list, first, covered, Sizes.RowHeight.toPx(), 40.dp.toPx(), view, scope) }
+    val slide = remember(index, list, title, covered, density) {
+        with(density) { LetterSlide(index, list, title + 1, covered, Sizes.RowHeight.toPx(), 40.dp.toPx(), view, scope) }
     }
     val section by remember(slide) { derivedStateOf { index.sectionAt(slide.position) } }
     val measurer = rememberTextMeasurer(cacheSize = 0) // The letters are kept below.
@@ -85,12 +89,14 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
                     val down = awaitFirstDown()
                     down.consume()
                     val pitch = pitch(size.height.toFloat(), index)
-                    slide.take((down.position.y - End.toPx()) / pitch, reach = Field.toPx() / 2 / pitch)
+                    val from = down.position.y + slide.titleTop
+                    slide.take((down.position.y - End.toPx()) / pitch, reach = Track.toPx() / 2 / pitch)
                     try {
                         while (true) {
                             val finger = awaitPointerEvent().changes.find { it.id == down.id }
                             if (finger == null || !finger.pressed) break
-                            val way = finger.position.y - down.position.y
+                            // This may have gone up with the title since then, from under the finger.
+                            val way = finger.position.y + slide.titleTop - from
                             // A finger that only touches a letter trembles, too.
                             val free = maxOf(0f, abs(way) - viewConfiguration.touchSlop) * sign(way)
                             if (free != 0f || slide.isMoving) slide.move(free / pitch)
@@ -108,13 +114,15 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
                 val small = letters(measurer, index, minOf(pitch * step * 0.8f, 17.dp.toPx()).toDp(), Colors.Text)
                 val large = letters(measurer, index, 25.dp, Color.White)
                 val huge = letters(measurer, index, 54.dp, Color.White)
-                val middle = size.width / 2
+                val middle = Track.toPx() / 2
+                val round = CornerRadius(Track.toPx() * CORNER)
                 onDrawBehind {
+                    drawRoundRect(Colors.Inset, size = Size(Track.toPx(), size.height), cornerRadius = round)
                     val at = End.toPx() + (slide.position.coerceAtMost(index.sections.lastIndex.toFloat()) + 0.5f) * pitch
-                    val field = Field.toPx()
+                    val field = Track.toPx()
                     for (i in index.sections.indices) {
                         val center = Offset(middle, End.toPx() + (i + 0.5f) * pitch)
-                        if (abs(center.y - at) < field / 2) continue // Behind the field.
+                        if (abs(center.y - at) < field / 2 + 5.dp.toPx()) continue // Behind the field, or half of it.
                         val letter = small[i]
                         when {
                             i % step != 0 -> drawCircle(Colors.Hint, 1.7.dp.toPx(), center)
@@ -137,8 +145,6 @@ fun LetterBar(index: LetterIndex, list: LazyListState, first: Int, covered: Int,
             }
     )
 }
-
-private val Field = 44.dp
 
 /** From each end of the bar to the first and the last letter. */
 private val End = 10.dp
@@ -173,6 +179,9 @@ private class LetterSlide(
     private val settling = Animatable(0f)
     private var returning: Job? = null
     val isHeld: Boolean get() = held != null
+
+    /** How far the title of the contacts is from the top of the list. */
+    val titleTop: Int get() = list.layoutInfo.visibleItemsInfo.find { it.index == first - 1 }?.offset ?: 0
     val position: Float get() = held ?: (listPosition() + settling.value)
     var isMoving = false
         private set

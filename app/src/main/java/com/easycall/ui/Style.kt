@@ -46,7 +46,7 @@ class Palette(private val isDark: Boolean) {
     /** What comes up from below: the number keys, or a question. */
     val Sheet = pick(0xFF17181D, 0xFFFFFFFF)
 
-    /** Behind the newest call, a field, or a button that is not the main one. */
+    /** Behind the newest call, the letters beside the contacts, a field, or a button that is not the main one. */
     val Inset = pick(0xFF24262D, 0xFFF1F2F5)
     val InsetHeld = pick(0xFF41444F, 0xFFD9DCE4)
 

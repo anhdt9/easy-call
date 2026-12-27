@@ -25,7 +25,7 @@ class LookTest {
     fun `texts and icons stand out in both looks`() {
         for (look in listOf(Look.Dark, Look.Light)) with(look.colors) {
             val name = if (look.isDark) "dark" else "light"
-            for ((place, back) in listOf("page" to Background, "sheet" to Sheet, "newest call and fields" to Inset)) {
+            for ((place, back) in listOf("page" to Background, "sheet" to Sheet, "newest call, fields and letters" to Inset)) {
                 check("$name: text on the $place", Text, back, 7f)
                 check("$name: detail on the $place", Dim, back, 4.5f)
                 check("$name: alert on the $place", Alert, back, 4.5f)
