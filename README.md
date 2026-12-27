@@ -2,9 +2,9 @@
 
 Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm hình điện thoại màu xanh là gọi ngay. Giao diện tối giản: chỉ giữ những gì cần để nhận ra người và gọi.
 
-Đây là ứng dụng cá nhân, cài bằng file APK trên Xiaomi K40 Pro, Pixel 8 và Galaxy S24 Ultra. Cần Android 11 trở lên. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu.
+Easy Call miễn phí, chạy trên điện thoại Android 11 trở lên và chưa có trên Google Play. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu. Màn hình nghe máy vẫn là màn hình có sẵn của điện thoại.
 
-Phiên bản hiện tại: **3.5** (versionCode 24).
+Phiên bản hiện tại: **3.5** (versionCode 24). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
 
 ## Tính năng
 
@@ -33,7 +33,7 @@ Phiên bản hiện tại: **3.5** (versionCode 24).
 
 **Ngoài màn hình chính của máy**
 - Ảnh người thân: ô 1×1, chạm là gọi.
-- Số cuộc gọi nhỡ trên biểu tượng app. Pixel chỉ hiện dấu chấm.
+- Số cuộc gọi nhỡ trên biểu tượng app. Một số máy, như Pixel, chỉ hiện dấu chấm.
 
 **Cài đặt**
 - Số cuộc gọi hiển thị, cỡ chữ (Vừa, To, Rất to), giao diện (Sáng, Tối, Theo máy).
@@ -41,12 +41,12 @@ Phiên bản hiện tại: **3.5** (versionCode 24).
 
 ## Cài lên điện thoại
 
-1. Tải file APK ở [bản phát hành mới nhất](https://github.com/anhdt9/easy-call/releases/latest) về điện thoại, mở lên và cài. Bản mới cài đè lên bản cũ, không mất cài đặt.
+1. Tải file APK ở [bản phát hành mới nhất](https://github.com/anhdt9/easy-call/releases/latest) về điện thoại, mở lên và cài. Nếu máy hỏi, cho phép trình duyệt hoặc trình quản lý tệp cài ứng dụng. Play Protect có thể cảnh báo vì app được cài ngoài Google Play. App không tự cập nhật; bản mới cài đè lên bản cũ, không mất cài đặt.
 2. Mở app, bấm **Tiếp tục** và cho phép tất cả những gì máy hỏi.
 3. Khi máy hỏi, chọn Easy Call làm ứng dụng chặn cuộc gọi và cho phép chạy không giới hạn pin.
 4. Vào **Cài đặt → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
-5. Riêng Xiaomi: vào cài đặt máy, bật **Tự khởi chạy** cho Easy Call.
-6. Để cuộc gọi đến cũng tự bật loa ngoài (Android 12 trở lên), cấp quyền một lần từ máy tính. Android không cho cấp quyền này trên điện thoại. Bật gỡ lỗi USB (Xiaomi cần bật thêm **Gỡ lỗi USB (Cài đặt bảo mật)**), cắm máy rồi chạy:
+5. Trên máy Xiaomi, Redmi và POCO: vào cài đặt máy, bật **Tự khởi chạy** cho Easy Call.
+6. Để cuộc gọi đến cũng tự bật loa ngoài (Android 12 trở lên), cấp quyền một lần từ máy tính. Android không cho cấp quyền này trên điện thoại. Cần máy tính có `adb`. Bật gỡ lỗi USB trên điện thoại (Xiaomi cần bật thêm **Gỡ lỗi USB (Cài đặt bảo mật)**), cắm máy rồi chạy:
 
    ```bash
    adb shell appops set --user 0 com.easycall MANAGE_ONGOING_CALLS allow
@@ -81,9 +81,7 @@ Cần JDK 17 và Android SDK 37. Đường dẫn SDK nằm trong `local.properti
 
 APK nằm ở `app/build/outputs/apk/release/app-release.apk`.
 
-Khi ra bản mới, tăng `versionCode` và `versionName` trong [app/build.gradle.kts](app/build.gradle.kts), và sửa số phiên bản ở đầu file này.
-
-> **Giữ khoá ký.** APK được ký bằng khoá debug của máy tính đã build: `~/.android/debug.keystore` (Windows: `C:\Users\<tên>\.android\debug.keystore`). Khoá này không có trong Git. Mất khoá hoặc build ở máy khác thì không cài đè được, phải gỡ app cũ. Hãy sao lưu ở nơi riêng tư.
+> **Khoá ký.** APK bạn tự build được ký bằng khoá debug trên máy tính của bạn (`~/.android/debug.keystore`), khác với khoá của bản phát hành. Vì vậy hai bản không cài đè lên nhau được, phải gỡ bản cũ trước. Hãy giữ lại khoá này nếu muốn cập nhật bản tự build về sau.
 
 ## Mã nguồn
 
@@ -103,6 +101,10 @@ Kotlin và Jetpack Compose, chỉ dùng Compose Foundation. Mã chính ở [app/
 | [FamilyWidget](app/src/main/java/com/easycall/FamilyWidget.kt), [FamilyPhotos](app/src/main/java/com/easycall/FamilyPhotos.kt), [PickPersonActivity](app/src/main/java/com/easycall/PickPersonActivity.kt) | Ô ảnh người thân |
 | [data/](app/src/main/java/com/easycall/data) | Quy tắc và dữ liệu: số điện thoại, chặn, tìm kiếm, sửa danh bạ, cài đặt |
 | [ui/](app/src/main/java/com/easycall/ui) | Các trang và thành phần giao diện |
+
+## Báo lỗi
+
+Gửi lỗi hoặc góp ý qua [GitHub Issues](https://github.com/anhdt9/easy-call/issues), kèm tên máy, phiên bản Android và phiên bản Easy Call. Trang này công khai, nên hãy che tên và số điện thoại trong ảnh chụp màn hình.
 
 ## Giấy phép
 
