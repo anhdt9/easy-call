@@ -41,7 +41,7 @@ Phiên bản hiện tại: **3.5** (versionCode 24).
 
 ## Cài lên điện thoại
 
-1. Mở file `easy-call.apk` trên điện thoại và cài. Bản mới cài đè lên bản cũ, không mất cài đặt.
+1. Tải file APK ở [bản phát hành mới nhất](https://github.com/anhdt9/easy-call/releases/latest) về điện thoại, mở lên và cài. Bản mới cài đè lên bản cũ, không mất cài đặt.
 2. Mở app, bấm **Tiếp tục** và cho phép tất cả những gì máy hỏi.
 3. Khi máy hỏi, chọn Easy Call làm ứng dụng chặn cuộc gọi và cho phép chạy không giới hạn pin.
 4. Vào **Cài đặt → Ẩn thông báo chạy nền**, gạt nút trên cùng của trang "Luôn sẵn sàng" sang tắt. Android không cho app tự ẩn thông báo này. Chỉ cần làm một lần.
@@ -106,4 +106,8 @@ Kotlin và Jetpack Compose, chỉ dùng Compose Foundation. Mã chính ở [app/
 
 ## Giấy phép
 
-Phông chữ Plus Jakarta Sans dùng theo [SIL Open Font License](licenses/PlusJakartaSans-OFL.txt).
+Ai cũng có thể dùng Easy Call miễn phí, kể cả trong công việc. Bạn có thể xem, sửa và chia sẻ mã nguồn cho mục đích phi thương mại. Muốn bán ứng dụng hoặc mã nguồn, hay đưa chúng vào sản phẩm hoặc dịch vụ thương mại, bạn cần được chủ sở hữu bản quyền cho phép trước bằng văn bản. Xem [giấy phép PolyForm Noncommercial 1.0.0](LICENSE) và [NOTICE.md](NOTICE.md).
+
+Khi gửi thay đổi, bạn xác nhận mình có quyền đóng góp, vẫn giữ bản quyền và cho phép chủ sở hữu bản quyền của dự án dùng và cấp phép phần đóng góp theo bất kỳ điều khoản nào, kể cả cho mục đích thương mại.
+
+Những phần của người khác giữ giấy phép riêng: phông chữ Plus Jakarta Sans theo [SIL Open Font License](licenses/PlusJakartaSans-OFL.txt); một số biểu tượng từ Material Icons của Google, Gradle wrapper và các thư viện AndroidX, Jetpack Compose, Kotlin theo [Apache License 2.0](licenses/Apache-2.0.txt).
