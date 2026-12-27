@@ -82,12 +82,12 @@ fun <T : Any> lastOf(value: T?): T? {
 
 /** An icon next to a title. */
 @Composable
-fun HeaderButton(label: String, icon: ImageBitmap, onClick: () -> Unit) = Spacer(
+fun HeaderButton(label: String, icon: ImageBitmap, ink: Color = Colors.Text, onClick: () -> Unit) = Spacer(
     Modifier
         .size(HeaderButtonSide)
         .clickable(interactionSource = null, indication = Springy, role = Role.Button, onClick = onClick)
         .semantics { contentDescription = label }
-        .drawBehind { drawIcon(icon, Colors.Text) }
+        .drawBehind { drawIcon(icon, ink) }
 )
 
 private val HeaderButtonSide = 56.dp

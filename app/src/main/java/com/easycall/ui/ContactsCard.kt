@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -25,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -82,8 +84,8 @@ fun ContactsCard(
             stickyHeader(key = "title") {
                 val glyphs = LocalGlyphs.current
                 Title(Modifier.onSizeChanged { titleHeight = it.height }) {
-                    HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, onClick = onSearch)
-                    HeaderButton("Thêm người mới", glyphs.addPerson, onClick = onAdd)
+                    HeaderButton("Tìm và sửa trong danh bạ", glyphs.search, Color.White, onClick = onSearch)
+                    HeaderButton("Thêm người mới", glyphs.addPerson, Color.White, onClick = onAdd)
                 }
             }
             if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
@@ -115,6 +117,7 @@ fun NoContacts(contacts: Part<List<ContactItem>>, onAllow: () -> Unit) = when (c
     is Part.Ready -> Notice("Danh bạ chưa có ai")
 }
 
+/** Stays in sight above the contacts, in the same blue as the title of those called most. */
 @Composable
 private fun Title(modifier: Modifier, buttons: @Composable () -> Unit) {
     Row(
@@ -123,10 +126,12 @@ private fun Title(modifier: Modifier, buttons: @Composable () -> Unit) {
             .background(Colors.Background)
             .pointerInput(Unit) {} // Keeps taps from reaching the rows that have gone underneath,
             .semantics(mergeDescendants = true) { heading() } // and those from being read out.
-            .padding(start = Sizes.Edge, top = 6.dp, end = HeaderEnd),
+            .padding(horizontal = Sizes.Margin, vertical = 8.dp)
+            .background(Colors.Accent, RoundedCornerShape(Sizes.Corner))
+            .padding(start = Sizes.Edge - Sizes.Margin, end = HeaderEnd - Sizes.Margin),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        BasicText("Danh bạ", Modifier.weight(1f), style = Texts.Section)
+        BasicText("Danh bạ", Modifier.weight(1f), style = Texts.Section.copy(color = Color.White))
         buttons()
     }
 }

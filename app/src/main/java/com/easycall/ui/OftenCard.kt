@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -42,7 +43,8 @@ private val RowGap = 10.dp
 /** Around all of them, on their own ground. */
 private val Inside = 10.dp
 private val Above = 8.dp
-private val TitleTop = 12.dp
+private val TitleInside = 8.dp
+private val BelowTitle = 12.dp
 
 /** A picture. */
 val TileFace = 72.dp
@@ -64,9 +66,9 @@ private fun Density.tileHeight(): Dp = TileFace + NameGap + Letters.toDp() * (LE
 
 /** What they take with the title above, and below with that of the contacts and the button for the keypad, so that this covers nothing. */
 fun Density.roomForOften(people: Int): Dp {
-    val title = Above + TitleTop + Texts.Section.lineHeight.toDp() + RowGap
+    val title = Above + TitleInside * 2 + Texts.Section.lineHeight.toDp() + BelowTitle
     val rows = (people + IN_A_ROW - 1) / IN_A_ROW
-    return title + (tileHeight() + RowGap) * rows + 60.dp + 66.dp
+    return title + (tileHeight() + RowGap) * rows + 72.dp + 66.dp
 }
 
 /** The people this phone talks with most: a large picture with the sign for calling, and the name. All of it is one button that calls. */
@@ -91,17 +93,22 @@ fun OftenCard(people: List<Person>, onCall: (Person) -> Unit) {
         Modifier
             .padding(start = Sizes.Margin, top = Above, end = Sizes.Margin)
             .fillMaxWidth()
-            .background(Colors.Often, RoundedCornerShape(Sizes.Corner))
-            .padding(start = Inside, top = TitleTop, end = Inside, bottom = RowGap),
-        Arrangement.spacedBy(RowGap),
+            .clip(RoundedCornerShape(Sizes.Corner))
+            .background(Colors.Often)
     ) {
         BasicText(
             "Hay gọi",
-            Modifier.padding(start = Sizes.Edge - Sizes.Margin - Inside).semantics { heading() },
-            style = Texts.Section,
+            Modifier
+                .fillMaxWidth()
+                .background(Colors.Accent)
+                .padding(horizontal = Sizes.Edge - Sizes.Margin, vertical = TitleInside)
+                .semantics { heading() },
+            style = Texts.Section.copy(color = Color.White),
         )
-        for (row in people.indices.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            for (i in row) Tile(people[i], names[i], endings[i], width) { onCall(people[i]) }
+        Column(Modifier.padding(start = Inside, top = BelowTitle, end = Inside, bottom = RowGap), Arrangement.spacedBy(RowGap)) {
+            for (row in people.indices.chunked(IN_A_ROW)) Row(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+                for (i in row) Tile(people[i], names[i], endings[i], width) { onCall(people[i]) }
+            }
         }
     }
 }

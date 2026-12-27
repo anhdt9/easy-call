@@ -108,7 +108,8 @@ private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (Re
         // Nobody has to be told that the newest calls are from today.
         if (day != days.first() || day.label != TODAY) GroupHeading(day.label, belowTitle = day == days.first())
         for (call in day.calls) key(call.id) {
-            CallRow(call, call.plain, onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
+            // With large letters "Không nghe máy" would need a second line.
+            CallRow(call, call.plain, call.plain.removeSuffix(" máy"), onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
         }
     }
 }
