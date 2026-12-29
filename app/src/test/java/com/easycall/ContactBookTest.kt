@@ -167,6 +167,17 @@ class ContactBookTest {
     }
 
     @Test
+    fun `whoever shares a name is known by it, also with two numbers of their own`() {
+        val book = book(contact("Lan", "01"), contact("LAN", "02"), contact("Mẹ", "03"), contact("Bố", "04"), contact("Bố", "05"), contact(null, "06"), contact(null, "07"))
+        assertEquals(listOf("01", "02", "04", "05"), book.items.filterIsInstance<Person>().filter { it.sharesName }.map { it.number }.sorted())
+        assertEquals("the same person twice", 0, book(contact("Lan", "0912345678"), contact("Lan", "+84912345678")).items.count { it is Person && it.sharesName })
+    }
+
+    @Test
+    fun `names without a letter come after the others, numbers without a name last`() =
+        assertEquals(listOf("[A]", "An", "[Đ]", "Đào", "[#]", "115 Cấp cứu", "0901"), lines(contact(null, "0901"), contact("115 Cấp cứu", "115"), contact("Đào", "02"), contact("An", "03")))
+
+    @Test
     fun `an empty phone gives an empty list`() = assertTrue(book().items.isEmpty())
 
     @Test

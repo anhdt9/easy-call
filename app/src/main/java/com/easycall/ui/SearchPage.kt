@@ -12,7 +12,11 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -24,6 +28,11 @@ import com.easycall.data.ContactItem
 import com.easycall.data.ContactItem.Person
 import com.easycall.data.PeopleSearch
 import com.easycall.value
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/** Those whom [typed] fits. The page shows them until the next ones have been found. */
+private class Found(val typed: String, val people: List<Person>)
 
 /** Everybody in the contacts, and as soon as something is typed only those whom it fits. Here they can be changed too. */
 @Composable
@@ -41,13 +50,19 @@ fun SearchPage(
     val field = remember { FocusRequester() }
     val list = rememberLazyListState()
     val input = rememberTextFieldState()
-    val typed = input.text.toString()
     val items = contacts.value.orEmpty()
-    val search = remember(items) { PeopleSearch(items.filterIsInstance<Person>()) }
-    val found = remember(search, typed) { search.find(typed) }
+    val search = remember(items) { PeopleSearch(items) }
+    var found by remember { mutableStateOf(Found("", emptyList())) }
 
     LaunchedEffect(Unit) { field.requestFocus() }
-    LaunchedEffect(typed) { list.scrollToItem(0) }
+    LaunchedEffect(search) {
+        withContext(Dispatchers.Default) { search.prepare() }
+        // Whatever is typed while a search is running is looked for right after it.
+        snapshotFlow { input.text.toString() }.collect { typed ->
+            found = withContext(Dispatchers.Default) { Found(typed, search.find(typed)) }
+        }
+    }
+    LaunchedEffect(found.typed) { list.scrollToItem(0) }
     // Whoever looks through the list needs its room more than the keyboard.
     LaunchedEffect(list.isScrollInProgress) { if (list.isScrollInProgress) focus.clearFocus() }
 
@@ -58,7 +73,7 @@ fun SearchPage(
             keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
             icon = glyphs.search,
             onKeyboardAction = { focus.clearFocus() },
-        ) { if (typed.isNotEmpty()) IconButton("Xoá chữ đã gõ", glyphs.remove) { input.clearText(); field.requestFocus() } }
+        ) { if (input.text.isNotEmpty()) IconButton("Xoá chữ đã gõ", glyphs.remove) { input.clearText(); field.requestFocus() } }
     }
     @Composable
     fun PersonRow(person: Person) = PersonRow(person, Modifier.row()) {
@@ -68,14 +83,14 @@ fun SearchPage(
     LazyColumn(Modifier.fillMaxSize().fadeEdges({ list.above }, { list.below }), list, PaddingValues(bottom = 28.dp)) {
         when {
             items.isEmpty() -> item { NoContacts(contacts, onAllow) }
-            typed.isBlank() -> items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
+            found.typed.isBlank() -> items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
                 when (item) {
                     is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
                     is Person -> PersonRow(item)
                 }
             }
-            found.isEmpty() -> item { Notice("Không tìm thấy ai", "Thêm vào danh bạ") { onAdd(typed) } }
-            else -> items(found, key = { it.id }) { PersonRow(it) }
+            found.people.isEmpty() -> item { Notice("Không tìm thấy ai", "Thêm vào danh bạ") { onAdd(input.text.toString()) } }
+            else -> items(found.people, key = { it.id }) { PersonRow(it) }
         }
     }
 }

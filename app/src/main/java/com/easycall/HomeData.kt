@@ -25,6 +25,7 @@ import com.easycall.data.HelpCalls
 import com.easycall.data.LoggedCall
 import com.easycall.data.OftenCalled
 import com.easycall.data.Sim
+import com.easycall.data.StoredNumber
 import com.easycall.data.StoredPerson
 import com.easycall.data.StrangerCalls
 import com.easycall.data.TypedNumber
@@ -120,11 +121,18 @@ class HomeData(private val app: EasyCallApp) {
     private val mayReadContacts = MutableStateFlow(app.may(READ_CONTACTS))
     private val mayReadCalls = MutableStateFlow(app.may(READ_CALL_LOG))
 
+    private var lastRead: Pair<List<StoredNumber>, ContactBook>? = null
+
     /** Everybody in the contacts. */
     private val book: StateFlow<Part<ContactBook>> =
-        keepCurrent(ContactsContract.AUTHORITY_URI, mayReadContacts) {
-            buildContactBook(readContacts(resolver), ::displayNumber)
-        }.stateIn(scope, SharingStarted.Eagerly, Part.Loading)
+        keepCurrent(ContactsContract.AUTHORITY_URI, mayReadContacts, read = ::readBook).stateIn(scope, SharingStarted.Eagerly, Part.Loading)
+
+    /** Mostly nothing has changed, as each time the app is opened. Then nobody has to be sorted again. */
+    private fun readBook(): ContactBook {
+        val stored = readContacts(resolver)
+        lastRead?.let { (before, book) -> if (stored == before) return book }
+        return buildContactBook(stored, ::displayNumber).also { lastRead = stored to it }
+    }
 
     private val _sims = MutableStateFlow<List<Sim>?>(null)
 

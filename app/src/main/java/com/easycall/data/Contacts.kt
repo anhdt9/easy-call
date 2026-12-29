@@ -35,13 +35,18 @@ sealed interface ContactItem {
         /** The number, or null when [title] already shows it. */
         val subtitle: String?,
         val number: String,
-        val portrait: Portrait,
+        val photo: Photo?,
         val contact: String?,
+        /** Whether somebody else has the same name, or the same person another number. */
+        val sharesName: Boolean = false,
     ) : ContactItem {
         override val key get() = id
 
         /** Null when the contact has none. */
         val name get() = title.takeIf { subtitle != null }
+
+        /** Not made before somebody is to be seen: of thousands that are only a few. */
+        val portrait by lazy(LazyThreadSafetyMode.PUBLICATION) { name?.let { portraitOf(it, photo) } ?: Portrait(photo) }
 
         /** The same for every number of one contact, and different for two people of the same name. */
         val identity get() = contact ?: phoneKey(number)
@@ -165,6 +170,9 @@ fun buildContactBook(stored: List<StoredNumber>, format: (String) -> String): Co
         }
     }
 
+    val timesUsed = unique.keys.groupingBy { (name, _) -> name }.eachCount()
+    fun sharesName(entry: StoredNumber) = entry.name != null && timesUsed.getValue(entry.name.lowercase()) > 1
+
     val collator = Collator.getInstance(Locale.forLanguageTag("vi"))
     val sorted = unique.values
         .map { Sortable(it, sectionOf(it.name), collator.getCollationKey(it.name ?: it.number)) }
@@ -174,7 +182,7 @@ fun buildContactBook(stored: List<StoredNumber>, format: (String) -> String): Co
     val items = ArrayList<ContactItem>(sorted.size + 30)
     fun addGroup(heading: ContactItem.Heading, group: List<Sortable>) {
         items += heading
-        group.mapTo(items) { it.entry.toPerson(format) }
+        group.mapTo(items) { it.entry.toPerson(format, sharesName(it.entry)) }
     }
     if (favorites.isNotEmpty()) {
         addGroup(ContactItem.Heading("Yêu thích", isFavorites = true), favorites)
@@ -190,19 +198,26 @@ private data class Sortable(
     val section: String,
     val key: CollationKey,
 ) : Comparable<Sortable> {
-    override fun compareTo(other: Sortable): Int =
-        compareValuesBy(this, other, { it.section == OTHER_SECTION }, { it.entry.name == null }, { it.key })
+    /** Letters first, then other names, then those without any. */
+    private val group = when {
+        section != OTHER_SECTION -> 0
+        entry.name != null -> 1
+        else -> 2
+    }
+
+    override fun compareTo(other: Sortable): Int = if (group != other.group) group - other.group else key.compareTo(other.key)
 }
 
-private fun StoredNumber.toPerson(format: (String) -> String): ContactItem.Person {
+private fun StoredNumber.toPerson(format: (String) -> String, sharesName: Boolean = false): ContactItem.Person {
     val shown = format(number)
     return ContactItem.Person(
         id = id,
         title = name ?: shown,
         subtitle = if (name == null) null else shown,
         number = number,
-        portrait = if (name == null) Portrait(photo) else portraitOf(name, photo),
+        photo = photo,
         contact = contact,
+        sharesName = sharesName,
     )
 }
 

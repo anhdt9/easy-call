@@ -1,6 +1,5 @@
 package com.easycall
 
-import com.easycall.data.ContactItem.Person
 import com.easycall.data.PeopleSearch
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
@@ -13,7 +12,7 @@ class SearchTest {
         "Bác sĩ Hùng" to "0900000005", "Mê" to "0900000020", "Phan Lan Anh" to "0900000021", "115 Cấp cứu" to "115", null to "0933222111",
     )
     private val search = PeopleSearch(
-        buildContactBook(people.mapIndexed { i, (name, number) -> StoredNumber(i.toLong(), name, number) }) { it }.items.filterIsInstance<Person>(),
+        buildContactBook(people.mapIndexed { i, (name, number) -> StoredNumber(i.toLong(), name, number) }) { it }.items,
     )
 
     private fun find(typed: String) = search.find(typed).map { it.title }
@@ -53,6 +52,16 @@ class SearchTest {
         assertEquals(listOf("Con gái Lan"), find("4321"))
         assertEquals(listOf("115 Cấp cứu"), find("115"))
         assertEquals(listOf("0933222111"), find("0933"))
+    }
+
+    @Test
+    fun `as many as a phone can have`() {
+        val many = buildContactBook(List(25_000) { StoredNumber(it.toLong(), "Người ${it % 5_000}", "09%08d".format(it)) }) { it }
+        val search = PeopleSearch(many.items)
+        search.prepare()
+        assertEquals(25_000, search.find("").size)
+        assertEquals(5, search.find("nguoi 4999").size)
+        assertEquals(listOf(24_999L), search.find("0900024999").map { it.id })
     }
 
     @Test

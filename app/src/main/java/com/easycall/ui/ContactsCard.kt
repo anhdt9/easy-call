@@ -56,7 +56,6 @@ fun ContactsCard(
 ) {
     val items = contacts.value.orEmpty()
     val index = remember(items) { LetterIndex(items) }
-    val namesakes = remember(items) { namesakesIn(items) }
     val titleAt = if (often.isEmpty()) 1 else 2
     var titleHeight by remember { mutableIntStateOf(0) }
     var height by remember { mutableIntStateOf(0) }
@@ -89,7 +88,7 @@ fun ContactsCard(
             items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
                 when (item) {
                     is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
-                    is ContactItem.Person -> PersonRow(item, Modifier.row(end = room), withNumber = item.title.lowercase() in namesakes) {
+                    is ContactItem.Person -> PersonRow(item, Modifier.row(end = room), withNumber = item.sharesName) {
                         CallButton("Gọi ${item.title}") { onCall(item) }
                     }
                 }
@@ -131,10 +130,6 @@ private fun Title(modifier: Modifier, buttons: @Composable () -> Unit) {
         buttons()
     }
 }
-
-/** The names that more than one of them has. */
-private fun namesakesIn(items: List<ContactItem>): Set<String> =
-    items.filterIsInstance<ContactItem.Person>().groupingBy { it.title.lowercase() }.eachCount().filterValues { it > 1 }.keys
 
 @Composable
 fun PersonRow(person: ContactItem.Person, modifier: Modifier, withNumber: Boolean = true, buttons: @Composable () -> Unit = {}) {

@@ -4,7 +4,7 @@
 
 Easy Call miễn phí, chạy trên điện thoại Android 11 trở lên và chưa có trên Google Play. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu. Màn hình nghe máy vẫn là màn hình có sẵn của điện thoại.
 
-Phiên bản hiện tại: **3.6** (versionCode 25). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
+Phiên bản hiện tại: **3.7** (versionCode 26). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
 
 ## Tính năng
 
@@ -21,6 +21,7 @@ Phiên bản hiện tại: **3.6** (versionCode 25). [Tải bản mới nhất](
 
 **Danh bạ và lịch sử**
 - Tìm theo tên không cần gõ dấu, hoặc theo số.
+- Danh bạ rất lớn vẫn mượt: đã thử trên máy ảo với 25.000 người và 5.000 cuộc gọi.
 - Thêm, sửa, xoá liên lạc. Người mới được lưu vào tài khoản Google nếu máy có.
 - Xem toàn bộ cuộc gọi kèm thời lượng, lưu số lạ, xoá từng cuộc hoặc chọn nhiều cuộc.
 
