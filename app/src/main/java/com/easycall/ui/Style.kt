@@ -72,7 +72,6 @@ class Palette(private val isDark: Boolean) {
     /** The button that floats over the lists. */
     val Pill = pick(0xFFFFFFFF, 0xFF0C0D12)
     val OnPill = pick(0xFF0C0D12, 0xFFFFFFFF)
-    val SwitchOff = pick(0xFF555965, 0xFFB3B7C4)
 
     /** Over the screen while something has come up from below. */
     val Shade = pick(0xB3000000, 0x80000000)

@@ -28,7 +28,7 @@ class StrangerCalls(context: Context) {
     fun forgetAll() = prefs.edit().clear().apply()
 
     companion object {
-        /** Also stated on the settings page. */
+        /** Also stated in the README. */
         const val MINUTES = 5
 
         /** Not true for one and the same call, in case a phone asks twice about it. */

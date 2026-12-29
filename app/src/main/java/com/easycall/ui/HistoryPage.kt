@@ -55,11 +55,9 @@ fun HistoryPage(
         val history by remember(data) { data.history() }.collectAsState(Part.Loading)
         val list = rememberLazyListState()
         LaunchedEffect(onlyMissed) { list.scrollToItem(0) }
-        Column(Modifier.padding(bottom = 6.dp)) {
-            Choices {
-                Choice("Tất cả", !onlyMissed) { onlyMissed = false }
-                Choice("Gọi nhỡ", onlyMissed) { onlyMissed = true }
-            }
+        Choices(Modifier.padding(start = Sizes.Edge, end = Sizes.Edge, top = 4.dp, bottom = 10.dp)) {
+            Choice("Tất cả", !onlyMissed) { onlyMissed = false }
+            Choice("Gọi nhỡ", onlyMissed) { onlyMissed = true }
         }
         val calls = history
         if (calls is Part.Ready) {

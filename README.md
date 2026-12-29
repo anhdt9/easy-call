@@ -4,7 +4,7 @@
 
 Easy Call miễn phí, chạy trên điện thoại Android 11 trở lên và chưa có trên Google Play. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu. Màn hình nghe máy vẫn là màn hình có sẵn của điện thoại.
 
-Phiên bản hiện tại: **3.7** (versionCode 26). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
+Phiên bản hiện tại: **3.8** (versionCode 27). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
 
 ## Tính năng
 
@@ -41,8 +41,10 @@ Phiên bản hiện tại: **3.7** (versionCode 26). [Tải bản mới nhất](
 - Số cuộc gọi nhỡ trên biểu tượng app. Một số máy, như Pixel, chỉ hiện dấu chấm.
 
 **Cài đặt**
-- Số cuộc gọi hiển thị, cỡ chữ (Vừa, To, Rất to), giao diện (Sáng, Tối, Theo máy).
-- Bật tắt: reo to, đọc tên người gọi, gọi đi bật loa ngoài, gọi đến bật loa ngoài. Tất cả mặc định bật. Khi đang nối tai nghe, máy trợ thính hoặc loa xe thì không bật loa ngoài.
+- Tất cả nằm trên một trang; dấu tích xanh là đang bật.
+- Số cuộc gọi gần đây và bao nhiêu cuộc hiện sẵn, cỡ chữ (Vừa, To, Rất to), nền (Sáng, Tối, Theo máy).
+- Chặn cuộc gọi: chọn loại số cần chặn, bấm dấu + cạnh "Đầu số" để thêm đầu số, chọn có hiện cuộc gọi bị chặn hay không.
+- Khi người quen gọi: reo to, đọc tên. Bật loa ngoài: gọi đi, gọi đến. Tất cả mặc định bật. Khi đang nối tai nghe, máy trợ thính hoặc loa xe thì không bật loa ngoài.
 
 ## Cài lên điện thoại
 
@@ -57,7 +59,7 @@ Phiên bản hiện tại: **3.7** (versionCode 26). [Tải bản mới nhất](
    adb shell appops set --user 0 com.easycall MANAGE_ONGOING_CALLS allow
    ```
 
-   Sau đó công tắc **Gọi đến bật loa ngoài** hiện ra trong Cài đặt; máy chưa cấp quyền thì không thấy công tắc này. Quyền còn nguyên khi cập nhật app hoặc khởi động lại máy. Gỡ app rồi cài lại thì phải cấp lại. Muốn thu quyền, thay `allow` bằng `default`.
+   Sau đó mục **Gọi đến** hiện ra dưới "Bật loa ngoài" trong Cài đặt; máy chưa cấp quyền thì không thấy mục này. Quyền còn nguyên khi cập nhật app hoặc khởi động lại máy. Gỡ app rồi cài lại thì phải cấp lại. Muốn thu quyền, thay `allow` bằng `default`.
 
 Kiểm tra lại: để máy im lặng rồi gọi vào từ một số trong danh bạ, máy phải reo to. Khởi động lại máy, không mở app và gọi lần nữa, máy vẫn phải reo to.
 

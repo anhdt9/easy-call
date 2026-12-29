@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -23,11 +22,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -37,9 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.easycall.data.BlockRule
-import com.easycall.data.CALL_BACK_DAYS
 import com.easycall.data.Settings
-import com.easycall.data.StrangerCalls
 import com.easycall.data.alreadyIn
 import com.easycall.data.coverageOf
 import kotlinx.coroutines.flow.collectLatest
@@ -66,92 +67,57 @@ fun titleOf(blocker: Blocker): String? = when (blocker) {
     Blocker.Impossible -> "Máy này không cho chặn cuộc gọi"
 }
 
-/** Whom the [rules] turn away, for the one line that leads to them. */
-fun inWords(rules: Set<BlockRule>, starts: List<String>): String {
-    val names = listOfNotNull(
-        "số lạ".takeIf { BlockRule.Strangers in rules },
-        "nước ngoài".takeIf { BlockRule.Foreign in rules },
-        "số ẩn".takeIf { BlockRule.Hidden in rules },
-        "${starts.size} đầu số".takeIf { BlockRule.Starts in rules && starts.isNotEmpty() },
-    )
-    return if (names.isEmpty()) "Đang tắt" else names.joinToString(", ").replaceFirstChar(Char::uppercase)
-}
-
 /** Which calls are turned away, and what is still seen of them. */
 @Composable
-fun BlockingPage(visible: Boolean, settings: Settings, blocker: Blocker, actions: HomeActions, onClose: () -> Unit) =
-    Page(visible, "Chặn cuộc gọi", onClose) {
-        val rules by settings.blockRules.collectAsState()
-        val starts by settings.blockedStarts.collectAsState()
-        if (rules.isNotEmpty()) NotBlockingYet(blocker, actions::allowBlocking)
-        Kinds(settings, rules)
-        Starts(settings, rules, starts)
-        InTheList(settings)
-        LinkRow("Danh sách chặn của máy", onClick = actions::openBlockedNumbers)
-        BasicText(
-            "Không bao giờ chặn người trong danh bạ và số bạn đã gọi trong $CALL_BACK_DAYS ngày qua. " +
-                "Sau khi gọi 113, 114, 115, máy ngừng chặn 2\u00A0ngày.",
-            Modifier.padding(horizontal = Sizes.Edge, vertical = 14.dp),
-            style = Texts.Detail,
-        )
-    }
-
-@Composable
-private fun Kinds(settings: Settings, rules: Set<BlockRule>) {
+fun BlockingSettings(settings: Settings, blocker: Blocker, actions: HomeActions) {
+    val rules by settings.blockRules.collectAsState()
+    val starts by settings.blockedStarts.collectAsState()
     val secondCallRings by settings.secondCallRings.collectAsState()
-
-    @Composable
-    fun RuleRow(rule: BlockRule, title: String) = SwitchRow(title, rule in rules) { settings.setBlockRule(rule, it) }
-
-    RuleRow(BlockRule.Strangers, "Số lạ")
-    if (BlockRule.Strangers in rules) {
-        SubSwitchRow("Gọi lại trong ${StrangerCalls.MINUTES}\u00A0phút thì đổ chuông", secondCallRings, onChange = settings::setSecondCallRings)
-    }
-    RuleRow(BlockRule.Foreign, "Số nước ngoài")
-    RuleRow(BlockRule.Hidden, "Số ẩn")
-}
-
-@Composable
-private fun Starts(settings: Settings, rules: Set<BlockRule>, starts: List<String>) {
-    val on = BlockRule.Starts in rules
-    SwitchRow("Số bắt đầu bằng", on) { settings.setBlockRule(BlockRule.Starts, it) }
-    if (on) StartsEditor(starts, settings::setBlockedStarts)
-}
-
-@Composable
-private fun InTheList(settings: Settings) {
     val showBlocked by settings.showBlocked.collectAsState()
     val showBlockedStarts by settings.showBlockedStarts.collectAsState()
-    SwitchRow("Hiện cuộc gọi bị chặn", showBlocked, "Bấm “Lưu” ở số\u00A0đó để gỡ\u00A0chặn", settings::setShowBlocked)
-    if (showBlocked) {
-        SubSwitchRow("Bao gồm các đầu số bị chặn", showBlockedStarts, onChange = settings::setShowBlockedStarts)
+
+    var adding by remember { mutableStateOf(false) }
+
+    @Composable
+    fun Rule(rule: BlockRule, title: String, modifier: Modifier) = Check(title, rule in rules, modifier) { settings.setBlockRule(rule, it) }
+
+    GroupHeading("Chặn cuộc gọi, trừ người quen")
+    if (rules.isNotEmpty()) NotBlockingYet(blocker, actions::allowBlocking)
+    TwoChecks({ Rule(BlockRule.Strangers, "Số lạ", it) }, { Rule(BlockRule.Foreign, "Số nước ngoài", it) })
+    TwoChecks({ Rule(BlockRule.Hidden, "Số ẩn", it) }, { place ->
+        Row(place, verticalAlignment = Alignment.CenterVertically) {
+            Rule(BlockRule.Starts, "Đầu số", Modifier.weight(1f))
+            if (BlockRule.Starts in rules && !adding) IconButton("Thêm đầu số", LocalGlyphs.current.add) { adding = true }
+        }
+    })
+    if (BlockRule.Starts in rules && (adding || starts.isNotEmpty())) {
+        StartsEditor(starts, adding, onChange = settings::setBlockedStarts, onDone = { adding = false })
     }
+    if (BlockRule.Strangers in rules) CheckRow("Số lạ gọi lại ngay thì reo", secondCallRings, onChange = settings::setSecondCallRings)
+    CheckRow("Hiện cuộc gọi bị chặn", showBlocked, onChange = settings::setShowBlocked)
+    if (showBlocked && BlockRule.Starts in rules && starts.isNotEmpty()) {
+        CheckRow("Cả các đầu số bị chặn", showBlockedStarts, Modifier.padding(start = 37.dp), settings::setShowBlockedStarts)
+    }
+    LinkRow("Danh sách chặn của máy", onClick = actions::openBlockedNumbers)
 }
 
-/** The switches do nothing, or not all they say, before the user has allowed it. */
+/** The marks do nothing, or not all they say, before the user has allowed it. */
 @Composable
 private fun NotBlockingYet(blocker: Blocker, onAllow: () -> Unit) {
     val title = titleOf(blocker) ?: return
-    val (detail, button) = when (blocker) {
-        Blocker.Blind -> "Easy Call cần xem danh bạ và các cuộc gọi, để không chặn nhầm người quen." to "Cho phép"
-        Blocker.Impossible -> "Các công tắc dưới đây không có tác dụng." to null
-        else -> "Điện thoại cần bạn chọn Easy Call làm ứng dụng chặn cuộc gọi." to "Bật chặn cuộc gọi"
-    }
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = Sizes.Edge, end = Sizes.Edge, bottom = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BasicText(title, style = Texts.Name.copy(color = Colors.Alert))
-        BasicText(detail, style = Texts.Detail)
-        if (button != null) WideButton(button, onClick = onAllow)
+    if (blocker == Blocker.Impossible) {
+        BasicText(title, Modifier.padding(horizontal = Sizes.Edge, vertical = 6.dp), style = Texts.SettingDetail.copy(color = Colors.Alert))
+    } else {
+        val how = if (blocker == Blocker.Blind) "Bấm để cho phép xem danh bạ và các cuộc gọi." else "Bấm để chọn Easy Call làm ứng dụng chặn."
+        LinkRow(title, how, isAlert = true, onClick = onAllow)
     }
 }
 
-/** The beginnings to block, each with a cross to remove it, and a field to add one. */
+/** The beginnings to block, each with a cross to remove it, and while [adding] a field for one more. */
 @Composable
-private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit) {
+private fun StartsEditor(starts: List<String>, adding: Boolean, onChange: (List<String>) -> Unit, onDone: () -> Unit) {
+    val field = remember { FocusRequester() }
+    LaunchedEffect(adding) { if (adding) field.requestFocus() }
     val input = rememberTextFieldState()
     val focus = LocalFocusManager.current
     val typed = input.text.toString()
@@ -171,9 +137,10 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
         if (typed.any { it.isDigit() } && typed !in starts) onChange(starts + typed)
         input.clearText()
         focus.clearFocus()
+        onDone()
     }
     Column(
-        Modifier.bringIntoViewRequester(whole).padding(start = Sizes.Edge, end = Sizes.Edge, bottom = 16.dp),
+        Modifier.bringIntoViewRequester(whole).padding(start = Sizes.Edge, end = Sizes.Edge, top = 2.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (starts.isNotEmpty()) {
@@ -184,8 +151,9 @@ private fun StartsEditor(starts: List<String>, onChange: (List<String>) -> Unit)
                 for (start in starts) key(start) { StartChip(start) { onChange(starts - start) } }
             }
         }
-        Field(
-            input, "Các số đầu cần chặn", "Thêm đầu số, ví dụ 024",
+        if (adding) Field(
+            input, "Các số đầu cần chặn", "Ví dụ 024",
+            Modifier.focusRequester(field),
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Phone, imeAction = ImeAction.Done),
             filter = DigitsOnly,
             onKeyboardAction = { add() },

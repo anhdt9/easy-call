@@ -14,7 +14,6 @@ import com.easycall.data.coverageOf
 import com.easycall.data.isForeign
 import com.easycall.data.mayBeCallingBack
 import com.easycall.data.ruleAgainst
-import com.easycall.ui.inWords
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -182,14 +181,5 @@ class BlockingTest {
     @Test
     fun `a beginning without any digit stops nobody`() {
         for (start in listOf("", " ", "+", "abc")) assertFalse(beginsWith("0912345678", start))
-    }
-
-    @Test
-    fun `the settings say in one line whom they turn away`() {
-        assertEquals("Số lạ, nước ngoài, số ẩn", inWords(all, starts = emptyList()))
-        assertEquals("Số lạ, 2 đầu số", inWords(setOf(Strangers, Starts), listOf("024", "028")))
-        assertEquals("1 đầu số", inWords(setOf(Starts), listOf("024")))
-        assertEquals("Đang tắt", inWords(setOf(Starts), starts = emptyList()))
-        assertEquals("Đang tắt", inWords(emptySet(), listOf("024")))
     }
 }

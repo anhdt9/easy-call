@@ -3,8 +3,6 @@ package com.easycall.ui
 import android.view.HapticFeedbackConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -13,9 +11,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -36,14 +37,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -51,6 +52,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 // What the pages with the settings are made of. Every row has its words on the left and one control on the right.
 
@@ -69,7 +71,7 @@ fun Page(
             .weight(1f)
             .fadeEdges({ scroll.value }, { scroll.maxValue - scroll.value })
             .verticalScroll(scroll)
-            .padding(bottom = 28.dp),
+            .padding(bottom = 18.dp),
         content = content,
     )
     bottom()
@@ -161,40 +163,68 @@ private fun StepButton(label: String, plus: Boolean, enabled: Boolean, onClick: 
         }
 )
 
+/** Something that is on or off. All of it can be touched. */
 @Composable
-fun SwitchRow(
-    title: String,
-    on: Boolean,
-    detail: String? = null,
-    onChange: (Boolean) -> Unit,
-) = SettingRow(title, detail, modifier = Modifier.toggles(on, onChange = onChange)) { Switch(on) }
+fun Check(title: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) = Row(
+    modifier.toggles(on, Role.Checkbox, onChange).heightIn(min = 48.dp).padding(vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Mark(on, Modifier.padding(end = 11.dp).size(26.dp), radius = 13.dp)
+    BasicText(title, style = Texts.Setting)
+}
 
-/** Belongs to the switch above it, and is there only while that one is on. */
+/** The same on a row of its own. */
 @Composable
-fun SubSwitchRow(title: String, on: Boolean, detail: String? = null, onChange: (Boolean) -> Unit) =
-    SettingRow(title, detail, modifier = Modifier.toggles(on, onChange = onChange).padding(start = 20.dp)) { Switch(on) }
+fun CheckRow(title: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) =
+    Check(title, on, modifier.fillMaxWidth().padding(horizontal = Sizes.Edge), onChange)
+
+/** Two of them side by side, or below each other if the letters are too large for that. */
+@Composable
+fun TwoChecks(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    val room = Modifier.fillMaxWidth().padding(horizontal = Sizes.Edge)
+    if (lettersAcross() < 270) {
+        Column(room) {
+            first(Modifier.fillMaxWidth())
+            second(Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(room, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            first(Modifier.weight(0.86f))
+            second(Modifier.weight(1f))
+        }
+    }
+}
+
+/** What the choices are about, in front of them, or above if the letters are too large for that. */
+@Composable
+fun ChoiceRow(title: String, content: @Composable RowScope.() -> Unit) {
+    if (lettersAcross() < 280) {
+        Column(Modifier.padding(horizontal = Sizes.Edge, vertical = 4.dp), Arrangement.spacedBy(6.dp)) {
+            BasicText(title, style = Texts.Setting)
+            Choices(Modifier, content)
+        }
+    } else {
+        Row(Modifier.padding(horizontal = Sizes.Edge, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText(title, Modifier.width(with(LocalDensity.current) { 52.sp.toDp() }), style = Texts.Setting)
+            Choices(Modifier.weight(1f), content)
+        }
+    }
+}
+
+/** How wide the screen is, measured in letters: the larger these are, the less. */
+@Composable
+private fun lettersAcross(): Float {
+    val density = LocalDensity.current
+    return LocalWindowInfo.current.containerSize.width / density.density / density.fontScale
+}
 
 @Composable
-fun Modifier.toggles(on: Boolean, role: Role = Role.Switch, onChange: (Boolean) -> Unit): Modifier {
+fun Modifier.toggles(on: Boolean, role: Role, onChange: (Boolean) -> Unit): Modifier {
     val view = LocalView.current
     return toggleable(on, interactionSource = null, indication = null, role = role) {
         view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
         onChange(it)
     }
-}
-
-@Composable
-private fun Switch(on: Boolean) {
-    val place = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.65f, stiffness = 700f))
-    Spacer(
-        Modifier.size(54.dp, 32.dp).drawBehind {
-            val radius = size.height / 2
-            val part = place.value.coerceIn(0f, 1f)
-            drawRoundRect(lerp(Colors.SwitchOff, Colors.Accent, part), cornerRadius = CornerRadius(radius))
-            val x = radius + (size.width - 2 * radius) * place.value
-            drawCircle(Color.White, radius - 4.dp.toPx(), Offset(x.coerceIn(radius - 2.dp.toPx(), size.width - radius + 2.dp.toPx()), radius))
-        }
-    )
 }
 
 @Composable
@@ -208,8 +238,8 @@ private fun SettingRow(
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 62.dp)
-            .padding(horizontal = Sizes.Edge, vertical = 9.dp),
+            .heightIn(min = 52.dp)
+            .padding(horizontal = Sizes.Edge, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

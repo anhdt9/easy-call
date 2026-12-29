@@ -194,15 +194,15 @@ private fun KindSign(call: RecentCall) {
 
 /** Whether a row is chosen: a ring, or a blue circle with a hook. As wide as a picture. */
 @Composable
-private fun Mark(chosen: Boolean, modifier: Modifier) {
+fun Mark(chosen: Boolean, modifier: Modifier, radius: Dp = 15.dp) {
     val hook = LocalGlyphs.current.chosen
     Spacer(
         modifier.size(Sizes.Avatar).drawBehind {
             if (chosen) {
-                drawCircle(Colors.Accent, 15.dp.toPx())
+                drawCircle(Colors.Accent, radius.toPx())
                 drawIcon(hook, Color.White)
             } else {
-                drawCircle(Colors.Hint, 14.dp.toPx(), style = Stroke(2.dp.toPx()))
+                drawCircle(Colors.Hint, (radius - 1.dp).toPx(), style = Stroke(2.dp.toPx()))
             }
         }
     )

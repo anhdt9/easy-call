@@ -12,20 +12,17 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,62 +39,43 @@ import com.easycall.data.Settings
 import com.easycall.data.Theme
 import kotlinx.coroutines.launch
 
-/** What can be set, short enough for one screen. All about blocking is on a page of its own. */
+/** Everything that can be set, on this one page. What is on has a mark, what leads elsewhere an arrow. */
 @Composable
-fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions: HomeActions, onClose: () -> Unit) {
-    var blockingOpen by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(visible) { if (!visible) blockingOpen = false }
+fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions: HomeActions, onClose: () -> Unit) =
     Page(visible, "Cài đặt", onClose) {
-        RecentCallsSettings(settings)
-        LettersSetting(settings)
-        ThemeSetting(settings)
-        Spacer(Modifier.height(18.dp))
-        BlockingSummary(settings, blocker) { blockingOpen = true }
-        OtherSettings(settings, actions)
+        LookSettings(settings)
+        BlockingSettings(settings, blocker, actions)
+        CallSettings(settings, actions)
+        LinkRow("Thêm ảnh ra màn hình chính", onClick = actions::addWidget)
+        if (!actions.mayNotify) {
+            LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
+        }
+        if (actions.isNoticeShown) {
+            LinkRow("Ẩn thông báo chạy nền", "Gạt nút trên cùng sang tắt", onClick = actions::hideNotice)
+        }
     }
-    BlockingPage(visible && blockingOpen, settings, blocker, actions, onClose = { blockingOpen = false })
-}
 
 @Composable
-private fun RecentCallsSettings(settings: Settings) {
+private fun LookSettings(settings: Settings) {
     val count by settings.recentCount.collectAsState()
     val shownCount by settings.shownCount.collectAsState()
-    GroupHeading("Cuộc gọi gần đây", belowTitle = true)
-    CountRow("Số cuộc gọi", count, max = Settings.MAX_RECENT, onChange = settings::setRecentCount)
-    CountRow("Hiện sẵn", minOf(shownCount, count), max = count, onChange = settings::setShownCount)
-}
-
-@Composable
-private fun BlockingSummary(settings: Settings, blocker: Blocker, onOpen: () -> Unit) {
-    val rules by settings.blockRules.collectAsState()
-    val starts by settings.blockedStarts.collectAsState()
-    val trouble = if (rules.isEmpty()) null else titleOf(blocker)
-    LinkRow("Chặn cuộc gọi", trouble ?: inWords(rules, starts), isAlert = trouble != null, onClick = onOpen)
-}
-
-/** Every choice is written as large as it makes the letters. */
-@Composable
-private fun LettersSetting(settings: Settings) {
     val letters by settings.letters.collectAsState()
+    val theme by settings.theme.collectAsState()
+    CountRow("Cuộc gọi gần đây", count, max = Settings.MAX_RECENT, onChange = settings::setRecentCount)
+    CountRow("Hiện sẵn", minOf(shownCount, count), max = count, onChange = settings::setShownCount)
 
+    /** Written as large as it makes the letters. */
     @Composable
-    fun RowScope.Option(name: String, size: Letters) {
+    fun RowScope.Size(name: String, size: Letters) {
         val fontSize = with(LocalDensity.current) { (18.dp * size.scale).toSp() }
         Choice(name, letters == size, fontSize) { settings.setLetters(size) }
     }
-    GroupHeading("Cỡ chữ")
-    Choices {
-        Option("Vừa", Letters.Medium)
-        Option("To", Letters.Large)
-        Option("Rất to", Letters.VeryLarge)
+    ChoiceRow("Chữ") {
+        Size("Vừa", Letters.Medium)
+        Size("To", Letters.Large)
+        Size("Rất to", Letters.VeryLarge)
     }
-}
-
-@Composable
-private fun ThemeSetting(settings: Settings) {
-    val theme by settings.theme.collectAsState()
-    GroupHeading("Giao diện")
-    Choices {
+    ChoiceRow("Nền") {
         Choice("Sáng", theme == Theme.Light) { settings.setTheme(Theme.Light) }
         Choice("Tối", theme == Theme.Dark) { settings.setTheme(Theme.Dark) }
         Choice("Theo máy", theme == Theme.LikePhone) { settings.setTheme(Theme.LikePhone) }
@@ -106,9 +84,8 @@ private fun ThemeSetting(settings: Settings) {
 
 /** Several names side by side, of which one is chosen. */
 @Composable
-fun Choices(content: @Composable RowScope.() -> Unit) = Row(
-    Modifier
-        .padding(horizontal = Sizes.Edge, vertical = 4.dp)
+fun Choices(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier
         .fillMaxWidth()
         .height(IntrinsicSize.Min) // All as high as the one whose name needs two lines.
         .background(Colors.Inset, RoundedCornerShape(20.dp))
@@ -135,21 +112,25 @@ fun RowScope.Choice(
                 onChoose()
             }
             .then(if (chosen) Modifier.background(Colors.Accent, RoundedCornerShape(16.dp)) else Modifier)
-            .padding(horizontal = 4.dp, vertical = 12.dp)
+            .padding(horizontal = 2.dp, vertical = 12.dp)
             .wrapContentHeight(),
         style = Texts.Choice.copy(color = if (chosen) Color.White else Colors.Text, fontSize = fontSize),
     )
 }
 
+/** What happens when somebody calls, or is called. */
 @Composable
-private fun OtherSettings(settings: Settings, actions: HomeActions) {
+private fun CallSettings(settings: Settings, actions: HomeActions) {
     val ringsLoudly by settings.ringsLoudly.collectAsState()
+    val saysName by settings.saysName.collectAsState()
+    val speakerOn by settings.speakerOn.collectAsState()
+    val answersOnSpeaker by settings.answersOnSpeaker.collectAsState()
+    GroupHeading("Khi người quen gọi")
+    TwoChecks({ Check("Reo to", ringsLoudly, it, settings::setRingsLoudly) }, { Check("Đọc tên", saysName, it, settings::setSaysName) })
     val missing = actions.missingRingPermissions
-    val title = "Người quen gọi là reo to"
     if (missing.isEmpty()) {
-        SwitchRow(title, ringsLoudly, "Kể cả khi máy tắt chuông", settings::setRingsLoudly)
-        NameSetting(settings, actions::chooseVoice)
-    } else {
+        if (saysName && !hasVoice()) LinkRow("Chưa đọc được tên", "Máy chưa có giọng tiếng Việt. Bấm để chọn.", isAlert = true, onClick = actions::chooseVoice)
+    } else if (ringsLoudly || saysName) {
         val needs = missing.joinToString(", ") {
             when (it) {
                 READ_CONTACTS -> "danh bạ"
@@ -157,39 +138,25 @@ private fun OtherSettings(settings: Settings, actions: HomeActions) {
                 else -> "trạng thái điện thoại"
             }
         }
-        val status = if (ringsLoudly) "Chưa thể reo to" else "Đang tắt"
-        LinkRow(title, "$status. Bấm để cho phép xem $needs.", isAlert = ringsLoudly, onClick = actions::allowLoudRing)
+        LinkRow("Chưa nhận ra ai đang gọi", "Bấm để cho phép xem $needs.", isAlert = true, onClick = actions::allowLoudRing)
     }
-    val speakerOn by settings.speakerOn.collectAsState()
-    SwitchRow("Gọi đi bật loa ngoài", speakerOn, onChange = settings::setSpeakerOn)
-    // Nobody could do anything about it on the phone, so without the permission there is nothing to see.
-    if (actions.mayAnswerOnSpeaker) {
-        val answersOnSpeaker by settings.answersOnSpeaker.collectAsState()
-        SwitchRow("Gọi đến bật loa ngoài", answersOnSpeaker, onChange = settings::setAnswersOnSpeaker)
-    }
-    if (!actions.mayNotify) {
-        LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
-    }
-    LinkRow("Thêm ảnh người thân ra màn hình chính", onClick = actions::addWidget)
-    if (actions.isNoticeShown) {
-        LinkRow("Ẩn thông báo chạy nền", "Ở trang “Luôn sẵn sàng”, gạt nút trên cùng sang tắt", onClick = actions::hideNotice)
-    }
+    GroupHeading("Bật loa ngoài")
+    TwoChecks(
+        { Check("Gọi đi", speakerOn, it, settings::setSpeakerOn) },
+        // Nobody could do anything about it on the phone, so without the permission there is nothing to see.
+        { if (actions.mayAnswerOnSpeaker) Check("Gọi đến", answersOnSpeaker, it, settings::setAnswersOnSpeaker) else Spacer(it) },
+    )
 }
 
-/** Whether the phone says who is calling. Looks for a voice each time the page comes up, also back from [onChoose]. */
+/** Whether the phone can say a name. Looks for a voice each time the page comes up, also back from choosing one. */
 @Composable
-private fun NameSetting(settings: Settings, onChoose: () -> Unit) {
-    val on by settings.saysName.collectAsState()
+private fun hasVoice(): Boolean {
     val context = LocalContext.current
-    var hasVoice by remember { mutableStateOf(true) }
+    var found by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
     LifecycleResumeEffect(Unit) {
-        val look = scope.launch { hasVoice = Voice.open(context)?.also(Voice::close) != null }
+        val look = scope.launch { found = Voice.open(context)?.also(Voice::close) != null }
         onPauseOrDispose { look.cancel() }
     }
-    if (hasVoice || !on) {
-        SwitchRow("Đọc tên người gọi", on, onChange = settings::setSaysName)
-    } else {
-        LinkRow("Đọc tên người gọi", "Máy chưa có giọng tiếng Việt. Bấm để chọn.", isAlert = true, onClick = onChoose)
-    }
+    return found
 }

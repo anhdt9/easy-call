@@ -42,8 +42,8 @@ fun mayBeInContacts(resolver: ContentResolver, number: String, stop: Cancellatio
     return resolver.query(lookup, arrayOf(PhoneLookup._ID), null, null, null, stop)?.use { it.moveToFirst() } ?: true
 }
 
-/** How long a number this phone has called may call back. Also stated on the settings page. */
-const val CALL_BACK_DAYS = 7
+/** How long a number this phone has called may call back. Also stated in the README. */
+private const val CALL_BACK_DAYS = 7
 private const val CALL_BACK_MS = CALL_BACK_DAYS * 24 * 60 * 60 * 1000L
 
 /** The numbers this phone has called in the last days, answered or not. Null when it cannot tell. */
