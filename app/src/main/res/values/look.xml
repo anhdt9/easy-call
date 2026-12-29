@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What shows until the app draws, on a light phone; for a dark one see values-night. The colors are those in Style.kt. -->
 <resources>
-    <color name="background">#FFFFFF</color>
+    <color name="background">#F0F1F5</color>
 
     <style name="Look" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>

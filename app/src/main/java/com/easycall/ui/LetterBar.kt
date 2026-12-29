@@ -117,7 +117,7 @@ fun LetterBar(index: LetterIndex, list: LazyListState, title: Int, covered: Int,
                 val middle = Track.toPx() / 2
                 val round = CornerRadius(Track.toPx() * CORNER)
                 onDrawBehind {
-                    drawRoundRect(Colors.Inset, size = Size(Track.toPx(), size.height), cornerRadius = round)
+                    drawRoundRect(Colors.Card, size = Size(Track.toPx(), size.height), cornerRadius = round)
                     val at = End.toPx() + (slide.position.coerceAtMost(index.sections.lastIndex.toFloat()) + 0.5f) * pitch
                     val field = Track.toPx()
                     for (i in index.sections.indices) {

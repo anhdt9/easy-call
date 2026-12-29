@@ -8,11 +8,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 
 /**
  * Where the calls end and the contacts begin. There is no handle: the list of the contacts starts right
@@ -69,11 +76,20 @@ fun SplitPane(
     }
 }
 
+/** As wide as a card, and round at the lower end only: whichever call is the last to be seen, it looks like the end of a card. */
+private object CardEnd : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        val corner = Sizes.Corner.toPx()
+        val side = Sizes.Margin.toPx()
+        Outline.Rounded(RoundRect(side, -corner, size.width - side, size.height, CornerRadius(corner)))
+    }
+}
+
 /**
  * Cuts the calls off where the contacts begin right now. What is inside keeps the height of the screen, so
  * that it is not measured again and again while the contacts move.
  */
-private fun Modifier.cutOff(state: SplitState) = clipToBounds().layout { measurable, constraints ->
+private fun Modifier.cutOff(state: SplitState) = clip(CardEnd).layout { measurable, constraints ->
     val content = measurable.measure(constraints.copy(minHeight = constraints.maxHeight))
     layout(content.width, state.top.coerceAtMost(content.height)) { content.place(0, 0) }
 }

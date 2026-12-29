@@ -1,18 +1,18 @@
 # Easy Call
 
-Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm hình điện thoại màu xanh là gọi ngay. Giao diện tối giản: chỉ giữ những gì cần để nhận ra người và gọi.
+Ứng dụng gọi điện một màn hình cho người lớn tuổi: mở lên là thấy các cuộc gọi gần đây và danh bạ, chạm hình điện thoại màu xanh là gọi ngay. Giao diện gọn: mỗi ngày, mỗi chữ cái là một khối bo tròn, chỉ giữ những gì cần để nhận ra người và gọi.
 
 Easy Call miễn phí, chạy trên điện thoại Android 11 trở lên và chưa có trên Google Play. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu. Màn hình nghe máy vẫn là màn hình có sẵn của điện thoại.
 
-Phiên bản hiện tại: **3.8** (versionCode 27). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
+Phiên bản hiện tại: **3.9** (versionCode 28). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
 
 ## Tính năng
 
 **Màn hình chính**
-- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, biểu tượng màu cho biết cuộc gọi thuộc loại nào, số bị app chặn có nút Lưu để lần sau gọi được.
+- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, biểu tượng màu ở đầu dòng cho biết cuộc gọi thuộc loại nào, giờ và SIM ở cuối dòng, số bị app chặn có nút Lưu để lần sau gọi được.
   - Mũi tên xanh dương chỉ xuống: gọi đến.
   - Mũi tên xanh lá chỉ lên: gọi đi. Màu xám là người kia không nghe máy.
-  - Mũi tên gãy màu đỏ: gọi nhỡ, tên cũng màu đỏ.
+  - Mũi tên gãy màu đỏ: gọi nhỡ, giờ cũng màu đỏ.
   - Dấu × màu cam: đã từ chối. Vòng tròn gạch chéo màu cam: đã chặn.
 - Hay gọi: 8 người gọi nhiều nhất trên nền xanh, ảnh có dấu gọi màu xanh, chạm là gọi ngay, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
 - Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh, luôn đi liền với danh bạ nên nút gọi không bao giờ xê dịch. Chạm vào phần cuộc gọi phía trên để về đầu. Số điện thoại chỉ hiện khi có nhiều người trùng tên.

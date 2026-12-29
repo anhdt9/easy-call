@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -71,7 +73,7 @@ fun Page(
             .weight(1f)
             .fadeEdges({ scroll.value }, { scroll.maxValue - scroll.value })
             .verticalScroll(scroll)
-            .padding(bottom = 18.dp),
+            .padding(bottom = 10.dp),
         content = content,
     )
     bottom()
@@ -109,6 +111,24 @@ fun PageFrame(
         }
     }
 }
+
+/** From the edge of a card to what is in it. */
+val CardInside = 18.dp
+
+/** Between two cards. */
+val CardGap = 10.dp
+
+/** What belongs together, on a ground of its own. */
+@Composable
+fun SettingsCard(content: @Composable ColumnScope.() -> Unit) = Column(
+    Modifier
+        .padding(horizontal = Sizes.Margin)
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(Sizes.Corner))
+        .background(Colors.Card)
+        .padding(vertical = 1.dp),
+    content = content,
+)
 
 /** Leads to another page. All of it can be touched. */
 @Composable
@@ -176,12 +196,12 @@ fun Check(title: String, on: Boolean, modifier: Modifier = Modifier, onChange: (
 /** The same on a row of its own. */
 @Composable
 fun CheckRow(title: String, on: Boolean, modifier: Modifier = Modifier, onChange: (Boolean) -> Unit) =
-    Check(title, on, modifier.fillMaxWidth().padding(horizontal = Sizes.Edge), onChange)
+    Check(title, on, modifier.fillMaxWidth().padding(horizontal = CardInside), onChange)
 
 /** Two of them side by side, or below each other if the letters are too large for that. */
 @Composable
 fun TwoChecks(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
-    val room = Modifier.fillMaxWidth().padding(horizontal = Sizes.Edge)
+    val room = Modifier.fillMaxWidth().padding(horizontal = CardInside)
     if (lettersAcross() < 270) {
         Column(room) {
             first(Modifier.fillMaxWidth())
@@ -199,12 +219,12 @@ fun TwoChecks(first: @Composable (Modifier) -> Unit, second: @Composable (Modifi
 @Composable
 fun ChoiceRow(title: String, content: @Composable RowScope.() -> Unit) {
     if (lettersAcross() < 280) {
-        Column(Modifier.padding(horizontal = Sizes.Edge, vertical = 4.dp), Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(horizontal = CardInside, vertical = 4.dp), Arrangement.spacedBy(6.dp)) {
             BasicText(title, style = Texts.Setting)
             Choices(Modifier, content)
         }
     } else {
-        Row(Modifier.padding(horizontal = Sizes.Edge, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = CardInside, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(title, Modifier.width(with(LocalDensity.current) { 52.sp.toDp() }), style = Texts.Setting)
             Choices(Modifier.weight(1f), content)
         }
@@ -213,7 +233,7 @@ fun ChoiceRow(title: String, content: @Composable RowScope.() -> Unit) {
 
 /** How wide the screen is, measured in letters: the larger these are, the less. */
 @Composable
-private fun lettersAcross(): Float {
+fun lettersAcross(): Float {
     val density = LocalDensity.current
     return LocalWindowInfo.current.containerSize.width / density.density / density.fontScale
 }
@@ -239,7 +259,7 @@ private fun SettingRow(
         modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
-            .padding(horizontal = Sizes.Edge, vertical = 2.dp),
+            .padding(horizontal = CardInside, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp)) {

@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -59,7 +59,7 @@ fun ContactsCard(
     val titleAt = if (often.isEmpty()) 1 else 2
     var titleHeight by remember { mutableIntStateOf(0) }
     var height by remember { mutableIntStateOf(0) }
-    val room = if (index.isUseful) LetterBarWidth else Sizes.Margin
+    val room = if (index.isUseful) LetterBarWidth + 6.dp else Sizes.Margin
     Box(modifier.onSizeChanged { height = it.height }) {
         LazyColumn(
             Modifier
@@ -85,10 +85,10 @@ fun ContactsCard(
                 }
             }
             if (items.isEmpty()) item(key = "empty") { NoContacts(contacts, onAllow) }
-            items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
+            itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item -> item is ContactItem.Heading }) { i, item ->
                 when (item) {
-                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
-                    is ContactItem.Person -> PersonRow(item, Modifier.row(end = room), withNumber = item.sharesName) {
+                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = i == 0)
+                    is ContactItem.Person -> PersonRow(item, Modifier.row(end = room).inCard(items, i), withNumber = item.sharesName) {
                         CallButton("Gọi ${item.title}") { onCall(item) }
                     }
                 }
@@ -130,6 +130,10 @@ private fun Title(modifier: Modifier, buttons: @Composable () -> Unit) {
         buttons()
     }
 }
+
+/** For the person at [i], in the card of everybody below the same heading. */
+fun Modifier.inCard(items: List<ContactItem>, i: Int, ground: Color = Colors.Card) =
+    inCard(first = items.getOrNull(i - 1) !is ContactItem.Person, last = items.getOrNull(i + 1) !is ContactItem.Person, ground)
 
 @Composable
 fun PersonRow(person: ContactItem.Person, modifier: Modifier, withNumber: Boolean = true, buttons: @Composable () -> Unit = {}) {

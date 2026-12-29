@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.easycall.Part
@@ -37,9 +35,9 @@ fun PersonPicker(
         val list = rememberLazyListState()
         LazyColumn(Modifier.fadeEdges({ list.above }, { list.below }), list, PaddingValues(bottom = 28.dp)) {
             if (items.isEmpty()) item { NoContacts(contacts, onAllow) }
-            items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
+            itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item -> item is ContactItem.Heading }) { i, item ->
                 when (item) {
-                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
+                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = i == 0)
                     is ContactItem.Person -> {
                         val touches = remember { MutableInteractionSource() }
                         val pressed by touches.collectIsPressedAsState()
@@ -47,7 +45,7 @@ fun PersonPicker(
                             item,
                             Modifier
                                 .row()
-                                .background(if (pressed) Colors.Inset else Color.Transparent, RoundedCornerShape(Sizes.Corner))
+                                .inCard(items, i, if (pressed) Colors.Inset else Colors.Card)
                                 .clickable(touches, indication = null, role = Role.Button) { onPick(item) },
                         )
                     }

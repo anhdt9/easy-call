@@ -72,7 +72,7 @@ fun HistoryPage(
                     items(day.calls, key = { it.id }, contentType = { "call" }) { call ->
                         CallRow(
                             call, call.detail, call.brief, onCall = { onCall(call) }, onSave = { onSave(call) },
-                            modifier = Modifier.animateItem(),
+                            isFirst = call == day.calls.first(), isLast = call == day.calls.last(), modifier = Modifier.animateItem(),
                             saving = if (call.isStranger && !removing) Saving.Possible else call.saving?.takeIf { it == Saving.Done },
                             removal = if (!removing) null else {
                                 Removal(call.id in chosen, { if (it) marked += call.id else marked -= call.id }) { onRemove(call) }

@@ -28,11 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.node.DelegatableNode
@@ -97,10 +100,10 @@ val HeaderEnd = Sizes.Margin + (Sizes.RowEnd - HeaderButtonSide) / 2
 
 /** The words above a group: a day, a letter, or the favorites. Closer to what is above if that is only a title. */
 @Composable
-fun GroupHeading(text: String, belowTitle: Boolean = false) = BasicText(
+fun GroupHeading(text: String, belowTitle: Boolean = false, above: Dp = if (belowTitle) 2.dp else 18.dp) = BasicText(
     text,
     Modifier
-        .padding(start = Sizes.Edge, end = Sizes.Edge, top = if (belowTitle) 2.dp else 18.dp, bottom = 4.dp)
+        .padding(start = Sizes.Edge, end = Sizes.Edge, top = above, bottom = 6.dp)
         .semantics { heading() },
     style = Texts.Heading,
 )
@@ -108,6 +111,22 @@ fun GroupHeading(text: String, belowTitle: Boolean = false) = BasicText(
 /** The place of a row, which leaves [end] free at the right. */
 fun Modifier.row(end: Dp = Sizes.Margin): Modifier =
     fillMaxWidth().padding(start = Sizes.Margin, end = end).heightIn(min = Sizes.RowHeight)
+
+/**
+ * One row of a card, which is only put together from its rows, because most of a long list is never there. The
+ * [first] and the [last] one bring its round corners. The line is above a row, not below it: so it is gone together with
+ * whatever is cut off there.
+ */
+fun Modifier.inCard(first: Boolean, last: Boolean, ground: Color = Colors.Card): Modifier = drawBehind {
+    val corner = Sizes.Corner.toPx()
+    val above = if (first) 0f else corner
+    val below = if (last) 0f else corner
+    clipRect {
+        drawRoundRect(ground, Offset(0f, -above), Size(size.width, size.height + above + below), CornerRadius(corner))
+    }
+    val inside = (Sizes.Edge - Sizes.Margin).toPx() + 4.dp.toPx()
+    if (!first) drawLine(Colors.Line, Offset(inside, 0f), Offset(size.width - inside, 0f), 1.dp.toPx())
+}
 
 /** The green sign for calling. Its touch area is the whole end of the row, well beyond what can be seen of it. */
 @Composable

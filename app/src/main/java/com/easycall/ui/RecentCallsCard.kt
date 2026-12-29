@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -54,7 +54,7 @@ import com.easycall.data.Saving
 import com.easycall.data.TODAY
 
 /**
- * The newest calls, by day. The very last one looks like the others, but has a ground of its own.
+ * The newest calls, a card for each day. The very last one looks like the others, but has a ground of its own.
  * [shown] of them are in sight, the rest has to be scrolled to. The list is short, so all of it is laid out at
  * once; that also tells [split] where each call ends.
  */
@@ -108,7 +108,10 @@ private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (Re
         // Nobody has to be told that the newest calls are from today.
         if (day != days.first() || day.label != TODAY) GroupHeading(day.label, belowTitle = day == days.first())
         for (call in day.calls) key(call.id) {
-            CallRow(call, call.plain, onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
+            CallRow(
+                call, call.plain, onCall = { onCall(call) }, onSave = { onSave(call) },
+                isFirst = call == day.calls.first(), isLast = call == day.calls.last(), isNewest = call == newest,
+            )
         }
     }
 }
@@ -122,8 +125,9 @@ private val numberBefore = Regex("(\\d) ")
 class Removal(val chosen: Boolean, val onChoose: (Boolean) -> Unit, val onRemove: () -> Unit)
 
 /**
- * Below the name is the sign for what happened, the time, and behind it [more]: the first of these texts for which
- * there is room. For [removal] the row has a mark in the place of the picture, and a bin in that of the green sign.
+ * In front is the sign for what happened, behind the name the time and the SIM. Below the name is [more]: the first of these
+ * texts for which there is room. For [removal] the row has a mark in the place of the sign, and a bin in that of the
+ * green one. The [isFirst] and the [isLast] of a day are the ends of its card.
  */
 @Composable
 fun CallRow(
@@ -131,31 +135,34 @@ fun CallRow(
     vararg more: String?,
     onCall: () -> Unit,
     onSave: () -> Unit,
+    isFirst: Boolean,
+    isLast: Boolean,
     modifier: Modifier = Modifier,
     saving: Saving? = call.saving,
     removal: Removal? = null,
     isNewest: Boolean = false,
 ) {
     val isMissed = call.kind == CallKind.Missed
-    val name = if (isMissed) Texts.Name.copy(color = Colors.Alert) else Texts.Name
-    val detail = if (isMissed) Texts.Detail.copy(color = Colors.Alert) else Texts.Detail
+    val time = if (isMissed) Texts.Detail.copy(color = Colors.Alert) else Texts.Detail
+    val timeAside = lettersAcross() >= 300 // Otherwise it would leave too little to the name.
     Row(
         modifier
             .layoutId(CallRowId)
             .then(if (removal == null) Modifier else Modifier.toggles(removal.chosen, Role.Checkbox, removal.onChoose))
             .row()
-            .then(if (isNewest) Modifier.background(Colors.Inset, RoundedCornerShape(Sizes.Corner)) else Modifier),
+            .inCard(isFirst, isLast, if (isNewest) Colors.Inset else Colors.Card),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val beforeName = Modifier.padding(start = Sizes.Edge - Sizes.Margin, end = Sizes.AvatarGap)
-        if (removal == null) Avatar(call.portrait, beforeName) else Mark(removal.chosen, beforeName)
+        val inFront = Modifier.padding(start = 18.dp, end = 14.dp)
+        if (removal == null) KindSign(call, inFront) else Mark(removal.chosen, inFront.size(28.dp), radius = 13.dp)
         val texts = @Composable {
             Column(Modifier.padding(vertical = 8.dp)) {
-                BasicText(call.title, style = name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    KindSign(call)
-                    FirstToFit(more.map { listOfNotNull(call.time, it).joinToString(" · ").replace(numberBefore, "$1\u00A0") }, detail, Modifier.weight(1f, fill = false))
-                    if (call.simSlot != null) SimBadge(call.simSlot)
+                BasicText(call.title, style = Texts.Name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                val details = if (timeAside) more.filterNotNull() else more.map { listOfNotNull(call.time, it).joinToString(" · ") }
+                if (details.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    val style = if (timeAside) Texts.Detail else time
+                    FirstToFit(details.map { it.replace(numberBefore, "$1\u00A0") }, style, Modifier.weight(1f, fill = false))
+                    if (!timeAside && call.simSlot != null) SimBadge(call.simSlot, Modifier.padding(start = 7.dp))
                 }
             }
         }
@@ -168,6 +175,10 @@ fun CallRow(
                 else BasicText("Đã lưu", Modifier.padding(horizontal = 10.dp, vertical = 10.dp), style = Texts.Detail)
             }
         }
+        if (timeAside) Column(Modifier.padding(start = 6.dp), Arrangement.spacedBy(3.dp), Alignment.End) {
+            BasicText(call.time, style = time)
+            if (call.simSlot != null) SimBadge(call.simSlot)
+        }
         when {
             removal != null -> RemoveButton("Xoá cuộc gọi của ${call.who}, ${call.moment}", removal.onRemove)
             call.number != null -> CallButton("Gọi ${call.who}", onCall)
@@ -178,18 +189,19 @@ fun CallRow(
 
 /** An arrow to this phone or away from it, gray where nobody answered, or what else became of the call. The rarest kinds have none. */
 @Composable
-private fun KindSign(call: RecentCall) {
+private fun KindSign(call: RecentCall, modifier: Modifier) {
     val signs = LocalGlyphs.current
-    val (sign, color) = when (call.kind) {
+    val sign = when (call.kind) {
         CallKind.Incoming -> signs.incoming to Colors.Incoming
         CallKind.Outgoing -> signs.outgoing to if (call.isAnswered) Colors.Call else Colors.Dim
         CallKind.Missed -> signs.missed to Colors.Alert
         CallKind.Rejected -> signs.rejected to Colors.TurnedAway
         CallKind.Blocked -> signs.blocked to Colors.TurnedAway
-        else -> return
+        else -> null
     }
-    val side = with(LocalDensity.current) { sign.width.toDp() }
-    Spacer(Modifier.padding(end = 5.dp).size(side).semantics { contentDescription = call.words }.drawBehind { drawIcon(sign, color) })
+    val side = with(LocalDensity.current) { signs.incoming.width.toDp() }
+    val said = if (sign == null) Modifier else Modifier.semantics { contentDescription = call.words }
+    Spacer(modifier.size(side).then(said).drawBehind { sign?.let { (icon, color) -> drawIcon(icon, color) } })
 }
 
 /** Whether a row is chosen: a ring, or a blue circle with a hook. As wide as a picture. */
@@ -274,10 +286,9 @@ private val SaveMargin = 6.dp
 
 /** A little SIM card with its number, as in Samsung's call list. */
 @Composable
-private fun SimBadge(slot: Int) {
+private fun SimBadge(slot: Int, modifier: Modifier = Modifier) {
     val side = with(LocalDensity.current) { 17.sp.toDp() }
-    val ink = Texts.Badge.copy(color = Colors.Background)
-    Box(Modifier.padding(start = 7.dp)) { SimCard(slot, side, ink) { drawPath(it, Colors.Dim) } }
+    Box(modifier) { SimCard(slot, side, Texts.Badge.copy(color = Color.White)) { drawPath(it, Colors.Accent) } }
 }
 
 /** [draw] gets the outline of the card. */

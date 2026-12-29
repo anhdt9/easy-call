@@ -81,24 +81,26 @@ fun BlockingSettings(settings: Settings, blocker: Blocker, actions: HomeActions)
     @Composable
     fun Rule(rule: BlockRule, title: String, modifier: Modifier) = Check(title, rule in rules, modifier) { settings.setBlockRule(rule, it) }
 
-    GroupHeading("Chặn cuộc gọi, trừ người quen")
-    if (rules.isNotEmpty()) NotBlockingYet(blocker, actions::allowBlocking)
-    TwoChecks({ Rule(BlockRule.Strangers, "Số lạ", it) }, { Rule(BlockRule.Foreign, "Số nước ngoài", it) })
-    TwoChecks({ Rule(BlockRule.Hidden, "Số ẩn", it) }, { place ->
-        Row(place, verticalAlignment = Alignment.CenterVertically) {
-            Rule(BlockRule.Starts, "Đầu số", Modifier.weight(1f))
-            if (BlockRule.Starts in rules && !adding) IconButton("Thêm đầu số", LocalGlyphs.current.add) { adding = true }
+    GroupHeading("Chặn cuộc gọi, trừ người quen", above = CardGap)
+    SettingsCard {
+        if (rules.isNotEmpty()) NotBlockingYet(blocker, actions::allowBlocking)
+        TwoChecks({ Rule(BlockRule.Strangers, "Số lạ", it) }, { Rule(BlockRule.Foreign, "Số nước ngoài", it) })
+        TwoChecks({ Rule(BlockRule.Hidden, "Số ẩn", it) }, { place ->
+            Row(place, verticalAlignment = Alignment.CenterVertically) {
+                Rule(BlockRule.Starts, "Đầu số", Modifier.weight(1f))
+                if (BlockRule.Starts in rules && !adding) IconButton("Thêm đầu số", LocalGlyphs.current.add) { adding = true }
+            }
+        })
+        if (BlockRule.Starts in rules && (adding || starts.isNotEmpty())) {
+            StartsEditor(starts, adding, onChange = settings::setBlockedStarts, onDone = { adding = false })
         }
-    })
-    if (BlockRule.Starts in rules && (adding || starts.isNotEmpty())) {
-        StartsEditor(starts, adding, onChange = settings::setBlockedStarts, onDone = { adding = false })
+        if (BlockRule.Strangers in rules) CheckRow("Số lạ gọi lại ngay thì reo", secondCallRings, onChange = settings::setSecondCallRings)
+        CheckRow("Hiện cuộc gọi bị chặn", showBlocked, onChange = settings::setShowBlocked)
+        if (showBlocked && BlockRule.Starts in rules && starts.isNotEmpty()) {
+            CheckRow("Cả các đầu số bị chặn", showBlockedStarts, Modifier.padding(start = 37.dp), settings::setShowBlockedStarts)
+        }
+        LinkRow("Danh sách chặn của máy", onClick = actions::openBlockedNumbers)
     }
-    if (BlockRule.Strangers in rules) CheckRow("Số lạ gọi lại ngay thì reo", secondCallRings, onChange = settings::setSecondCallRings)
-    CheckRow("Hiện cuộc gọi bị chặn", showBlocked, onChange = settings::setShowBlocked)
-    if (showBlocked && BlockRule.Starts in rules && starts.isNotEmpty()) {
-        CheckRow("Cả các đầu số bị chặn", showBlockedStarts, Modifier.padding(start = 37.dp), settings::setShowBlockedStarts)
-    }
-    LinkRow("Danh sách chặn của máy", onClick = actions::openBlockedNumbers)
 }
 
 /** The marks do nothing, or not all they say, before the user has allowed it. */
@@ -106,7 +108,7 @@ fun BlockingSettings(settings: Settings, blocker: Blocker, actions: HomeActions)
 private fun NotBlockingYet(blocker: Blocker, onAllow: () -> Unit) {
     val title = titleOf(blocker) ?: return
     if (blocker == Blocker.Impossible) {
-        BasicText(title, Modifier.padding(horizontal = Sizes.Edge, vertical = 6.dp), style = Texts.SettingDetail.copy(color = Colors.Alert))
+        BasicText(title, Modifier.padding(horizontal = CardInside, vertical = 6.dp), style = Texts.SettingDetail.copy(color = Colors.Alert))
     } else {
         val how = if (blocker == Blocker.Blind) "Bấm để cho phép xem danh bạ và các cuộc gọi." else "Bấm để chọn Easy Call làm ứng dụng chặn."
         LinkRow(title, how, isAlert = true, onClick = onAllow)
@@ -140,7 +142,7 @@ private fun StartsEditor(starts: List<String>, adding: Boolean, onChange: (List<
         onDone()
     }
     Column(
-        Modifier.bringIntoViewRequester(whole).padding(start = Sizes.Edge, end = Sizes.Edge, top = 2.dp, bottom = 8.dp),
+        Modifier.bringIntoViewRequester(whole).padding(start = CardInside, end = CardInside, top = 2.dp, bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (starts.isNotEmpty()) {

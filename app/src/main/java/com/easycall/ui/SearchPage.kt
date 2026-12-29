@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.clearText
@@ -76,21 +76,21 @@ fun SearchPage(
         ) { if (input.text.isNotEmpty()) IconButton("Xoá chữ đã gõ", glyphs.remove) { input.clearText(); field.requestFocus() } }
     }
     @Composable
-    fun PersonRow(person: Person) = PersonRow(person, Modifier.row()) {
+    fun PersonRow(person: Person, among: List<ContactItem>, i: Int) = PersonRow(person, Modifier.row().inCard(among, i)) {
         IconButton("Sửa ${person.title}", glyphs.pencil) { onEdit(person) }
         CallButton("Gọi ${person.title}") { onCall(person) }
     }
     LazyColumn(Modifier.fillMaxSize().fadeEdges({ list.above }, { list.below }), list, PaddingValues(bottom = 28.dp)) {
         when {
             items.isEmpty() -> item { NoContacts(contacts, onAllow) }
-            found.typed.isBlank() -> items(items, key = { it.key }, contentType = { it is ContactItem.Heading }) { item ->
+            found.typed.isBlank() -> itemsIndexed(items, key = { _, item -> item.key }, contentType = { _, item -> item is ContactItem.Heading }) { i, item ->
                 when (item) {
-                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = item == items[0])
-                    is Person -> PersonRow(item)
+                    is ContactItem.Heading -> GroupHeading(item.text, belowTitle = i == 0)
+                    is Person -> PersonRow(item, items, i)
                 }
             }
             found.people.isEmpty() -> item { Notice("Không tìm thấy ai", "Thêm vào danh bạ") { onAdd(input.text.toString()) } }
-            else -> items(found.people, key = { it.id }) { PersonRow(it) }
+            else -> itemsIndexed(found.people, key = { _, person -> person.id }) { i, person -> PersonRow(person, found.people, i) }
         }
     }
 }

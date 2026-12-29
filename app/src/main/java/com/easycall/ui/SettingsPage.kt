@@ -43,17 +43,23 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsPage(visible: Boolean, settings: Settings, blocker: Blocker, actions: HomeActions, onClose: () -> Unit) =
     Page(visible, "Cài đặt", onClose) {
-        LookSettings(settings)
+        SettingsCard { LookSettings(settings) }
         BlockingSettings(settings, blocker, actions)
         CallSettings(settings, actions)
-        LinkRow("Thêm ảnh ra màn hình chính", onClick = actions::addWidget)
-        if (!actions.mayNotify) {
-            LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
-        }
-        if (actions.isNoticeShown) {
-            LinkRow("Ẩn thông báo chạy nền", "Gạt nút trên cùng sang tắt", onClick = actions::hideNotice)
-        }
+        Spacer(Modifier.height(CardGap))
+        SettingsCard { MoreSettings(actions) }
     }
+
+@Composable
+private fun MoreSettings(actions: HomeActions) {
+    LinkRow("Thêm ảnh ra màn hình chính", onClick = actions::addWidget)
+    if (!actions.mayNotify) {
+        LinkRow("Số cuộc gọi nhỡ trên biểu tượng", "Đang tắt. Bấm để cho phép thông báo.", isAlert = true, onClick = actions::allowNotifying)
+    }
+    if (actions.isNoticeShown) {
+        LinkRow("Ẩn thông báo chạy nền", "Gạt nút trên cùng sang tắt", onClick = actions::hideNotice)
+    }
+}
 
 @Composable
 private fun LookSettings(settings: Settings) {
@@ -112,7 +118,7 @@ fun RowScope.Choice(
                 onChoose()
             }
             .then(if (chosen) Modifier.background(Colors.Accent, RoundedCornerShape(16.dp)) else Modifier)
-            .padding(horizontal = 2.dp, vertical = 12.dp)
+            .padding(horizontal = 2.dp, vertical = 10.dp)
             .wrapContentHeight(),
         style = Texts.Choice.copy(color = if (chosen) Color.White else Colors.Text, fontSize = fontSize),
     )
@@ -125,27 +131,31 @@ private fun CallSettings(settings: Settings, actions: HomeActions) {
     val saysName by settings.saysName.collectAsState()
     val speakerOn by settings.speakerOn.collectAsState()
     val answersOnSpeaker by settings.answersOnSpeaker.collectAsState()
-    GroupHeading("Khi người quen gọi")
-    TwoChecks({ Check("Reo to", ringsLoudly, it, settings::setRingsLoudly) }, { Check("Đọc tên", saysName, it, settings::setSaysName) })
-    val missing = actions.missingRingPermissions
-    if (missing.isEmpty()) {
-        if (saysName && !hasVoice()) LinkRow("Chưa đọc được tên", "Máy chưa có giọng tiếng Việt. Bấm để chọn.", isAlert = true, onClick = actions::chooseVoice)
-    } else if (ringsLoudly || saysName) {
-        val needs = missing.joinToString(", ") {
-            when (it) {
-                READ_CONTACTS -> "danh bạ"
-                READ_CALL_LOG -> "nhật ký cuộc gọi"
-                else -> "trạng thái điện thoại"
+    GroupHeading("Khi người quen gọi", above = CardGap)
+    SettingsCard {
+        TwoChecks({ Check("Reo to", ringsLoudly, it, settings::setRingsLoudly) }, { Check("Đọc tên", saysName, it, settings::setSaysName) })
+        val missing = actions.missingRingPermissions
+        if (missing.isEmpty()) {
+            if (saysName && !hasVoice()) LinkRow("Chưa đọc được tên", "Máy chưa có giọng tiếng Việt. Bấm để chọn.", isAlert = true, onClick = actions::chooseVoice)
+        } else if (ringsLoudly || saysName) {
+            val needs = missing.joinToString(", ") {
+                when (it) {
+                    READ_CONTACTS -> "danh bạ"
+                    READ_CALL_LOG -> "nhật ký cuộc gọi"
+                    else -> "trạng thái điện thoại"
+                }
             }
+            LinkRow("Chưa nhận ra ai đang gọi", "Bấm để cho phép xem $needs.", isAlert = true, onClick = actions::allowLoudRing)
         }
-        LinkRow("Chưa nhận ra ai đang gọi", "Bấm để cho phép xem $needs.", isAlert = true, onClick = actions::allowLoudRing)
     }
-    GroupHeading("Bật loa ngoài")
-    TwoChecks(
-        { Check("Gọi đi", speakerOn, it, settings::setSpeakerOn) },
-        // Nobody could do anything about it on the phone, so without the permission there is nothing to see.
-        { if (actions.mayAnswerOnSpeaker) Check("Gọi đến", answersOnSpeaker, it, settings::setAnswersOnSpeaker) else Spacer(it) },
-    )
+    GroupHeading("Bật loa ngoài", above = CardGap)
+    SettingsCard {
+        TwoChecks(
+            { Check("Gọi đi", speakerOn, it, settings::setSpeakerOn) },
+            // Nobody could do anything about it on the phone, so without the permission there is nothing to see.
+            { if (actions.mayAnswerOnSpeaker) Check("Gọi đến", answersOnSpeaker, it, settings::setAnswersOnSpeaker) else Spacer(it) },
+        )
+    }
 }
 
 /** Whether the phone can say a name. Looks for a voice each time the page comes up, also back from choosing one. */

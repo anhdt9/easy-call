@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.sp
 import com.easycall.R
 
 /**
- * What the app looks like. There are only these two: [Dark] and [Light], each a plain ground with words on it. A color
+ * What the app looks like. There are only these two: [Dark] and [Light], each a plain ground with cards on it, one for each day or letter. A color
  * always means something: green calls, red was missed or is lost, blue is chosen. Everything else is black, white and grey.
  */
 class Look private constructor(val isDark: Boolean) {
@@ -41,14 +41,18 @@ val Texts: TextStyles get() = Look.current.texts
 
 /** Each color in the dark look and in the light one. LookTest checks that old eyes can tell them apart. */
 class Palette(private val isDark: Boolean) {
-    val Background = pick(0xFF050507, 0xFFFFFFFF) // Also in res/values/look.xml, for the launch picture.
+    val Background = pick(0xFF000000, 0xFFF0F1F5) // Also in res/values/look.xml, for the launch picture.
+
+    /** What belongs together lies on one of these, with a thin [Line] between its rows. */
+    val Card = pick(0xFF17181B, 0xFFFFFFFF)
+    val Line = pick(0xFF303238, 0xFFE2E4EA)
 
     /** What comes up from below: the number keys, or a question. */
     val Sheet = pick(0xFF17181D, 0xFFFFFFFF)
 
-    /** Behind the newest call, the letters beside the contacts, a field, or a button that is not the main one. */
-    val Inset = pick(0xFF24262D, 0xFFF1F2F5)
-    val InsetHeld = pick(0xFF41444F, 0xFFD9DCE4)
+    /** Behind the newest call, a field, or a button that is not the main one. */
+    val Inset = pick(0xFF292B33, 0xFFE6E8EE)
+    val InsetHeld = pick(0xFF41444F, 0xFFD3D7E0)
 
     /** Behind everybody without a photo, and what is written or drawn there. */
     val Quiet = pick(0xFF33363F, 0xFFE4E6EC)

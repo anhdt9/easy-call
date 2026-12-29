@@ -81,7 +81,7 @@ const val CORNER = 0.36f
 
 private fun Density.line(path: String, size: Dp, stroke: Float = 2.4f) = picture(size) { icon(path, size, stroke) }
 
-private fun Density.sign(path: String) = line(path, 21.sp.toDp(), 3f)
+private fun Density.sign(path: String) = line(path, 25.sp.toDp(), 3f)
 
 private fun Density.solid(path: String, size: Dp) = picture(size) { icon(path, size) }
 
