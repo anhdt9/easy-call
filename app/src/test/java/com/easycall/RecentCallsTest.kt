@@ -10,6 +10,7 @@ import com.easycall.data.Saving
 import com.easycall.data.StoredNumber
 import com.easycall.data.buildContactBook
 import com.easycall.data.callDetail
+import com.easycall.data.callWords
 import com.easycall.data.dayLabel
 import com.easycall.data.duration
 import com.easycall.data.groupByDay
@@ -79,7 +80,7 @@ class RecentCallsTest {
         ).single().calls
         assertEquals("Mẹ\u00A0(3)", mother.title)
         assertEquals("Mẹ", mother.who)
-        assertEquals(listOf("09:05", "Gọi nhỡ", "+84900000001"), listOf(mother.time, mother.detail, mother.number))
+        assertEquals(listOf("09:05", "Gọi nhỡ", "+84900000001"), listOf(mother.time, mother.words, mother.number))
         assertEquals("<0911222333>", stranger.title)
         assertEquals("Mẹ", before.title)
     }
@@ -106,8 +107,8 @@ class RecentCallsTest {
             call("2026-12-24T09:02", kind = CallKind.Blocked),
             call("2026-12-24T09:01", kind = CallKind.Blocked),
         ).single().calls
-        assertEquals(listOf("<0900000001>", "Gọi nhỡ", null), listOf(rang.title, rang.detail, rang.saving))
-        assertEquals(listOf("<0900000001>", "Đã chặn 2 lần", Saving.Possible), listOf(blocked.title, blocked.detail, blocked.saving))
+        assertEquals(listOf("<0900000001>", "Gọi nhỡ", null, null), listOf(rang.title, rang.words, rang.detail, rang.saving))
+        assertEquals(listOf("<0900000001>", "Đã chặn", "2 lần", Saving.Possible), listOf(blocked.title, blocked.words, blocked.detail, blocked.saving))
     }
 
     @Test
@@ -119,7 +120,7 @@ class RecentCallsTest {
             call("2026-12-24T09:02", number, kind = CallKind.Blocked), call("2026-12-24T09:01", number, kind = CallKind.Blocked, blockedByOthers = true),
         ).single().calls
         assertEquals(listOf("09:06", "09:05", "09:04", "09:02", "09:01"), rows.map { it.time })
-        assertEquals(listOf("Đã chặn" to Saving.Possible, "Máy đã chặn" to null), rows.takeLast(2).map { it.detail to it.saving })
+        assertEquals(listOf("Đã chặn" to Saving.Possible, "Máy đã chặn" to null), rows.takeLast(2).map { it.words to it.saving })
     }
 
     @Test
@@ -243,24 +244,34 @@ class RecentCallsTest {
     }
 
     @Test
-    fun `the short words leave out how long it took, and nothing else`() {
-        val kinds = listOf(CallKind.Incoming, CallKind.Missed, CallKind.Blocked, CallKind.AnsweredElsewhere)
+    fun `the home screen says only what no sign tells`() {
+        val kinds = listOf(CallKind.Incoming, CallKind.Outgoing, CallKind.Missed, CallKind.Rejected, CallKind.Blocked, CallKind.AnsweredElsewhere)
         val days = group(*kinds.mapIndexed { i, kind -> call("2026-12-24T09:0${9 - i}", number = "$i", kind = kind) }.toTypedArray())
-        assertEquals(listOf("Gọi đến", "Gọi nhỡ", "Đã chặn", "Nghe ở máy khác"), days.single().calls.map { it.plain })
+        assertEquals(listOf(null, null, null, null, null, "Nghe ở máy khác"), days.single().calls.map { it.plain })
+        assertEquals(listOf("Gọi đến", "Gọi đi", "Gọi nhỡ", "Đã từ chối", "Đã chặn", "Nghe ở máy khác"), days.single().calls.map { it.words.substringBefore(",") })
+    }
+
+    @Test
+    fun `every sign has its words`() {
+        assertEquals("Gọi đi", callWords(CallKind.Outgoing, 5))
+        assertEquals("Gọi đi, không nghe máy", callWords(CallKind.Outgoing, 0))
+        assertEquals("Máy đã chặn", callWords(CallKind.Blocked, 0, byOthers = true))
     }
 
     @Test
     fun details() {
-        assertEquals("Gọi đến · 5 giây", callDetail(CallKind.Incoming, 5))
-        assertEquals("Gọi đi · Không nghe máy", callDetail(CallKind.Outgoing, 0))
-        assertEquals("Gọi nhỡ", callDetail(CallKind.Missed, 20))
-        assertEquals("Đã từ chối", callDetail(CallKind.Rejected, 0))
-        assertEquals("Đã chặn", callDetail(CallKind.Blocked, 0))
-        assertEquals("Gọi đến · 2 phút", callDetail(CallKind.Incoming, 125, brief = true))
-        assertEquals("Không nghe máy", callDetail(CallKind.Outgoing, 0, brief = true))
+        assertEquals("5 giây", callDetail(CallKind.Incoming, 5))
+        assertEquals(null, callDetail(CallKind.Incoming, 0))
+        assertEquals("Không nghe máy", callDetail(CallKind.Outgoing, 0))
+        assertEquals("Không nghe", callDetail(CallKind.Outgoing, 0, brief = true))
+        assertEquals(null, callDetail(CallKind.Missed, 20))
+        assertEquals(null, callDetail(CallKind.Rejected, 0))
+        assertEquals(null, callDetail(CallKind.Blocked, 0))
+        assertEquals("Máy chặn · 2 lần", callDetail(CallKind.Blocked, 0, times = 2, byOthers = true))
+        assertEquals("2 phút", callDetail(CallKind.Incoming, 125, brief = true))
         assertEquals("Nghe ở máy khác", callDetail(CallKind.AnsweredElsewhere, 60, brief = true))
         for (kind in CallKind.entries) for (seconds in listOf(0L, 7, 125, 3725)) {
-            val (detail, brief) = listOf(false, true).map { callDetail(kind, seconds, brief = it) }
+            val (detail, brief) = listOf(false, true).map { callDetail(kind, seconds, brief = it).orEmpty() }
             assertTrue("$brief / $detail", brief.length <= detail.length)
         }
     }

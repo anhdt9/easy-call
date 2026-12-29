@@ -4,12 +4,16 @@
 
 Easy Call miễn phí, chạy trên điện thoại Android 11 trở lên và chưa có trên Google Play. App không có quyền Internet nên không tự gửi danh bạ hay nhật ký cuộc gọi đi đâu. Màn hình nghe máy vẫn là màn hình có sẵn của điện thoại.
 
-Phiên bản hiện tại: **3.5** (versionCode 24). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
+Phiên bản hiện tại: **3.6** (versionCode 25). [Tải bản mới nhất](https://github.com/anhdt9/easy-call/releases/latest)
 
 ## Tính năng
 
 **Màn hình chính**
-- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, cuộc gọi nhỡ màu đỏ, số bị app chặn có nút Lưu để lần sau gọi được.
+- Cuộc gọi gần đây: gọi lại bằng đúng SIM của cuộc gọi cũ, biểu tượng màu cho biết cuộc gọi thuộc loại nào, số bị app chặn có nút Lưu để lần sau gọi được.
+  - Mũi tên xanh dương chỉ xuống: gọi đến.
+  - Mũi tên xanh lá chỉ lên: gọi đi. Màu xám là người kia không nghe máy.
+  - Mũi tên gãy màu đỏ: gọi nhỡ, tên cũng màu đỏ.
+  - Dấu × màu cam: đã từ chối. Vòng tròn gạch chéo màu cam: đã chặn.
 - Hay gọi: 8 người gọi nhiều nhất trên nền xanh, ảnh có dấu gọi màu xanh, chạm là gọi ngay, chỉ xếp lại vị trí mỗi tuần một lần để người dùng quen chỗ.
 - Danh bạ: lướt lên thì danh bạ tự cao lên, cột chữ cái bên phải để đi nhanh, luôn đi liền với danh bạ nên nút gọi không bao giờ xê dịch. Chạm vào phần cuộc gọi phía trên để về đầu. Số điện thoại chỉ hiện khi có nhiều người trùng tên.
 - Bàn phím số, chọn được SIM khi máy có hai SIM.

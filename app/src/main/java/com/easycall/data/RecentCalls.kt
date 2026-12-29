@@ -58,13 +58,18 @@ data class RecentCall(
     val who: String,
     /** The same with the number of calls: `Mẹ (3)`. */
     val title: String,
-    val detail: String,
+    /** What happened, as a sign shows it: `Gọi đến`. */
+    val words: String,
+    /** What there is to say besides, such as how long it took. */
+    val detail: String?,
     /** The same in fewer words. */
-    val brief: String,
+    val brief: String?,
     val time: String,
     /** The same with the day: `14:05 hôm nay`. */
     val moment: String,
     val kind: CallKind,
+    /** Whether the two have talked. */
+    val isAnswered: Boolean,
     /** Null as well where there is only one SIM, and so nothing to tell. */
     val simSlot: Int?,
     val number: String?,
@@ -76,8 +81,8 @@ data class RecentCall(
     /** Whether it has a number that is not in the contacts. */
     val isStranger: Boolean,
 ) {
-    /** What happened, without how long it took. */
-    val plain: String get() = brief.substringBefore(" · ")
+    /** The same without how long it took, and without what the color of the sign tells. */
+    val plain: String? get() = brief.takeUnless { kind == CallKind.Incoming || kind == CallKind.Outgoing }
 }
 
 data class CallDay(val label: String, val calls: List<RecentCall>)
@@ -198,11 +203,13 @@ fun groupByDay(
             who = who,
             // The space must not break, or the count could end up on a line of its own.
             title = if (run.size == 1 || call.kind == CallKind.Blocked) who else "$who\u00A0(${run.size})",
+            words = callWords(call.kind, call.seconds, call.blockedByOthers),
             detail = callDetail(call.kind, call.seconds, run.size, call.blockedByOthers),
             brief = callDetail(call.kind, call.seconds, run.size, call.blockedByOthers, brief = true),
             time = clockTime(at.hour, at.minute),
             moment = clockTime(at.hour, at.minute) + " " + shortDay(at.toLocalDate(), today),
             kind = call.kind,
+            isAnswered = call.seconds > 0,
             simSlot = sim?.slot?.takeIf { sims.size > 1 },
             number = call.number,
             account = sim?.account,

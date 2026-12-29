@@ -55,10 +55,10 @@ class Pictures(private val context: Context) {
     }
     private val readers = Dispatchers.IO.limitedParallelism(2)
 
-    /** For a screen of that [density]. It hardly ever changes, so only the last ones are kept. */
+    /** For a screen of that [density], and letters of that size. It hardly ever changes, so only the last ones are kept. */
     @Synchronized
     fun glyphs(density: Density): Glyphs =
-        glyphs?.takeIf { it.scale == density.density } ?: Glyphs(density).also { glyphs = it }
+        glyphs?.takeIf { it.fit(density) } ?: Glyphs(density).also { glyphs = it }
 
     /** Somebody drawn, [size] pixels wide and high, with nothing behind. */
     @Synchronized // Android keeps parts of a drawing in one place for all who draw it.

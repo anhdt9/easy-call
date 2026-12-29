@@ -30,6 +30,8 @@ class LookTest {
                 check("$name: detail on the $place", Dim, back, 4.5f)
                 check("$name: alert on the $place", Alert, back, 4.5f)
                 check("$name: sign for calling on the $place", Call, back, 3.5f)
+                check("$name: sign for a call to here on the $place", Incoming, back, 3.5f)
+                check("$name: sign for a blocked call on the $place", TurnedAway, back, 3.5f)
             }
             check("$name: key held down", Text, InsetHeld, 7f)
             check("$name: hint in a field", Hint, Inset, 3f)

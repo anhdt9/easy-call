@@ -62,8 +62,12 @@ class Palette(private val isDark: Boolean) {
     val Hint = pick(0xFF9296A5, 0xFF6C7080)
     val Alert = pick(0xFFFF7F94, 0xFFCB1A3E)
 
-    /** The sign for calling. */
+    /** The sign for calling, and for a call from here. */
     val Call = pick(0xFF3FD27F, 0xFF0C8A45)
+
+    /** The signs for a call to here, and for one that was rejected or blocked. */
+    val Incoming = pick(0xFF82A4FF, 0xFF3557E6)
+    val TurnedAway = pick(0xFFFFB04D, 0xFFB45A00)
 
     /** The button that floats over the lists. */
     val Pill = pick(0xFFFFFFFF, 0xFF0C0D12)

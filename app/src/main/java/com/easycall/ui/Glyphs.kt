@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.IntSize
 
@@ -28,8 +29,11 @@ import androidx.compose.ui.unit.IntSize
  */
 @Immutable
 class Glyphs(density: Density) {
-    /** Pixels per dp: the size they have been drawn in. */
-    val scale = density.density
+    /** The size they have been drawn in. */
+    private val scale = density.density
+    private val fontScale = density.fontScale
+
+    fun fit(density: Density): Boolean = scale == density.density && fontScale == density.fontScale
 
     /** For the rows, and for the button below the number keys. */
     val call = density.solid(HANDSET, 29.dp)
@@ -54,6 +58,13 @@ class Glyphs(density: Density) {
     val add = density.line("M12,5V19M5,12H19", 24.dp, 2.8f)
     val clock = density.line("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM12,7.5V12.3L15.2,14.2", 27.dp, 2.4f)
     val star = density.solid(STAR, 18.dp)
+
+    // What became of a call. They stand among letters and grow with them.
+    val incoming = density.sign("M18.5,5.5L6,18M6,8V18H16")
+    val outgoing = density.sign("M5.5,18.5L18,6M8,6H18V16")
+    val missed = density.sign("M21.5,7L12.500,16.500L3.500,7.500M3,15.500V7H11.500")
+    val rejected = density.sign("M6,6L18,18M18,6L6,18")
+    val blocked = density.sign("M12,3.5a8.5,8.5 0 1,1 0,17a8.5,8.5 0 1,1 0,-17zM6,6L18,18")
     val keys = density.picture(29.dp) {
         val gap = 7.7.dp.toPx()
         for (dot in 0..9) {
@@ -69,6 +80,8 @@ val LocalGlyphs = staticCompositionLocalOf<Glyphs> { error("No glyphs") }
 const val CORNER = 0.36f
 
 private fun Density.line(path: String, size: Dp, stroke: Float = 2.4f) = picture(size) { icon(path, size, stroke) }
+
+private fun Density.sign(path: String) = line(path, 21.sp.toDp(), 3f)
 
 private fun Density.solid(path: String, size: Dp) = picture(size) { icon(path, size) }
 

@@ -108,8 +108,7 @@ private fun Calls(days: List<CallDay>, onCall: (RecentCall) -> Unit, onSave: (Re
         // Nobody has to be told that the newest calls are from today.
         if (day != days.first() || day.label != TODAY) GroupHeading(day.label, belowTitle = day == days.first())
         for (call in day.calls) key(call.id) {
-            // With large letters "Không nghe máy" would need a second line.
-            CallRow(call, call.plain, call.plain.removeSuffix(" máy"), onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
+            CallRow(call, call.plain, onCall = { onCall(call) }, onSave = { onSave(call) }, isNewest = call == newest)
         }
     }
 }
@@ -123,13 +122,13 @@ private val numberBefore = Regex("(\\d) ")
 class Removal(val chosen: Boolean, val onChoose: (Boolean) -> Unit, val onRemove: () -> Unit)
 
 /**
- * Below the name is the time, and behind it [what] happened: the first of these texts for which there is room. For
- * [removal] the row has a mark in the place of the picture, and a bin in that of the green sign.
+ * Below the name is the sign for what happened, the time, and behind it [more]: the first of these texts for which
+ * there is room. For [removal] the row has a mark in the place of the picture, and a bin in that of the green sign.
  */
 @Composable
 fun CallRow(
     call: RecentCall,
-    vararg what: String,
+    vararg more: String?,
     onCall: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
@@ -154,7 +153,8 @@ fun CallRow(
             Column(Modifier.padding(vertical = 8.dp)) {
                 BasicText(call.title, style = name, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FirstToFit(what.map { "${call.time} · $it".replace(numberBefore, "$1\u00A0") }, detail, Modifier.weight(1f, fill = false))
+                    KindSign(call)
+                    FirstToFit(more.map { listOfNotNull(call.time, it).joinToString(" · ").replace(numberBefore, "$1\u00A0") }, detail, Modifier.weight(1f, fill = false))
                     if (call.simSlot != null) SimBadge(call.simSlot)
                 }
             }
@@ -174,6 +174,22 @@ fun CallRow(
             else -> NoCallButton()
         }
     }
+}
+
+/** An arrow to this phone or away from it, gray where nobody answered, or what else became of the call. The rarest kinds have none. */
+@Composable
+private fun KindSign(call: RecentCall) {
+    val signs = LocalGlyphs.current
+    val (sign, color) = when (call.kind) {
+        CallKind.Incoming -> signs.incoming to Colors.Incoming
+        CallKind.Outgoing -> signs.outgoing to if (call.isAnswered) Colors.Call else Colors.Dim
+        CallKind.Missed -> signs.missed to Colors.Alert
+        CallKind.Rejected -> signs.rejected to Colors.TurnedAway
+        CallKind.Blocked -> signs.blocked to Colors.TurnedAway
+        else -> return
+    }
+    val side = with(LocalDensity.current) { sign.width.toDp() }
+    Spacer(Modifier.padding(end = 5.dp).size(side).semantics { contentDescription = call.words }.drawBehind { drawIcon(sign, color) })
 }
 
 /** Whether a row is chosen: a ring, or a blue circle with a hook. As wide as a picture. */

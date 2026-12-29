@@ -38,25 +38,26 @@ fun duration(seconds: Long, brief: Boolean = false): String {
     }
 }
 
+/** What the sign of a call says, in words for those who have the screen read out. [byOthers] tells that it was not this app which blocked it. */
+fun callWords(kind: CallKind, seconds: Long, byOthers: Boolean = false): String = when (kind) {
+    CallKind.Incoming -> "Gọi đến"
+    CallKind.Outgoing -> if (seconds > 0) "Gọi đi" else "Gọi đi, không nghe máy"
+    CallKind.Missed -> "Gọi nhỡ"
+    CallKind.Rejected -> "Đã từ chối"
+    CallKind.Blocked -> if (byOthers) "Máy đã chặn" else "Đã chặn"
+    CallKind.Voicemail -> "Hộp thư thoại"
+    CallKind.AnsweredElsewhere -> "Nghe ở máy khác"
+    CallKind.Unknown -> "Cuộc gọi"
+}
+
 /**
- * What happened in the call, in words: the arrow alone is easy to misread. [times] counts blocked calls in a
- * row, [byOthers] tells that it was not this app which blocked them. [brief] is for where there is little room.
+ * What the sign of a call leaves open, or null: how long it took, or how many [times] in a row somebody was blocked.
+ * The rarest kinds have no sign that anybody would know, so these are named. [brief] is for where there is little room.
  */
-fun callDetail(kind: CallKind, seconds: Long, times: Int = 1, byOthers: Boolean = false, brief: Boolean = false): String {
-    val label = when (kind) {
-        CallKind.Incoming -> "Gọi đến"
-        CallKind.Outgoing -> "Gọi đi"
-        CallKind.Missed -> return "Gọi nhỡ"
-        CallKind.Rejected -> return "Đã từ chối"
-        CallKind.Blocked -> return (if (byOthers) "Máy đã chặn" else "Đã chặn") + if (times > 1) " $times lần" else ""
-        CallKind.Voicemail -> "Hộp thư thoại"
-        CallKind.AnsweredElsewhere -> "Nghe ở máy khác"
-        CallKind.Unknown -> "Cuộc gọi"
-    }
-    return when {
-        brief && kind == CallKind.AnsweredElsewhere -> label
-        seconds > 0 -> "$label · ${duration(seconds, brief)}"
-        kind == CallKind.Outgoing -> if (brief) "Không nghe máy" else "$label · Không nghe máy"
-        else -> label
-    }
+fun callDetail(kind: CallKind, seconds: Long, times: Int = 1, byOthers: Boolean = false, brief: Boolean = false): String? = when (kind) {
+    CallKind.Missed, CallKind.Rejected -> null
+    CallKind.Blocked -> listOfNotNull("Máy chặn".takeIf { byOthers }, "$times lần".takeIf { times > 1 }).joinToString(" · ").ifEmpty { null }
+    CallKind.Incoming -> if (seconds > 0) duration(seconds, brief) else null
+    CallKind.Outgoing -> if (seconds > 0) duration(seconds, brief) else if (brief) "Không nghe" else "Không nghe máy"
+    else -> callWords(kind, seconds) + if (seconds > 0 && !brief) " · ${duration(seconds)}" else ""
 }
